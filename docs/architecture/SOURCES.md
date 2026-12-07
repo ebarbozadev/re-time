@@ -11,3 +11,11 @@
 - Google Play policy: https://support.google.com/googleplay/android-developer/answer/18265346
 
 Revalidar versões e políticas antes de build/distribuição. Fontes não comprovam funcionamento do Re:Time.
+
+## RT-001/002
+- AGP 8.11: https://developer.android.com/build/releases/agp-8-11-0-release-notes
+- Kotlin/Gradle: https://kotlinlang.org/docs/gradle-configure-project.html
+- Compose 1.9.3: https://kotlinlang.org/docs/multiplatform/whats-new-compose-190.html
+- Gradle Wrapper: https://docs.gradle.org/current/userguide/gradle_wrapper.html
+- Checksums: https://gradle.org/release-checksums/
+- Upstream: https://github.com/gradle/gradle/tree/v8.13.0
