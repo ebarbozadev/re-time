@@ -2,7 +2,7 @@
 
 Aplicativo de monitoramento, autocontrole, análise comportamental e produtividade. Samsung primeiro; Android e iOS desde a concepção, lojas futuramente.
 
-**Estado: V0.1 iniciada, scaffold não compilado.** Há código inicial Android/KMP, interface básica que indica ausência de coleta e checagem de permissão de uso. Não há APK verificado, Gradle Wrapper completo, persistência Room, bloqueio, monitoramento de tempo ou host Xcode pronto. Os documentos são consolidações operacionais do pacote integral ReTime_Especificacao_v1.0.zip.
+**Estado: V0.1 iniciada, scaffold não compilado.** Há código inicial Android/KMP, interface básica que indica ausência de coleta e checagem de permissão de uso. Não há APK verificado, persistência Room, bloqueio, monitoramento de tempo ou host Xcode pronto. Os documentos são consolidações operacionais do pacote integral ReTime_Especificacao_v1.0.zip.
 
 ## Comece aqui
 - [AGENTS](AGENTS.md), [governança](GOVERNANCE.md), [segurança](SECURITY.md), [contribuição](CONTRIBUTING.md).
@@ -11,16 +11,17 @@ Aplicativo de monitoramento, autocontrole, análise comportamental e produtivida
 - [Design](docs/design/DESIGN_SYSTEM.md), [telas](docs/design/SCREENS.md), [referência local](docs/design/references/README.md).
 - [Privacidade](docs/privacy/PRIVACY.md), [testes](docs/testing/TESTING.md), [roadmap](docs/planning/ROADMAP.md), [backlog](docs/planning/BACKLOG.md), [bootstrap](docs/planning/BOOTSTRAP.md), [changelog](CHANGELOG.md).
 
-## Desenvolvimento Windows
-Instale Android Studio, SDK Android 36 e JDK 17 (ou JDK compatível com AGP). Use Gradle 8.13 oficial para gerar o wrapper inicial; ainda não está incluído. Em PowerShell:
+## Desenvolvimento Windows (RT-001/002)
+
+Instale Android Studio, SDK Android 36, Build Tools 35.0.0 e JDK 17. Configure JAVA_HOME e ANDROID_HOME ou deixe o Android Studio gerar local.properties (não versionado). Aceite as licenças do SDK. O Gradle Wrapper oficial já está incluído; não precisa instalar Gradle global.
 
 ```powershell
 git clone https://github.com/ebarbozadev/re-time.git
 cd re-time
-git switch -c feat/v0.1-foundation
-gradle wrapper --gradle-version 8.13 --distribution-type bin
-.\gradlew.bat :androidApp:assembleDebug
-.\gradlew.bat :shared:testDebugUnitTest
+git switch feat/rt-001-002-build
+.\scripts\verify-android.ps1
 ```
 
-Se Gradle não estiver instalado, baixe a distribuição oficial em https://gradle.org/releases/ e use seu bin/gradle.bat; valide checksum oficial. Abra o projeto no Android Studio, sincronize, configure o SDK local sem versionar local.properties, conecte o Samsung com depuração USB autorizada e execute androidApp depois de build bem-sucedido. Ou abra Codex nesta pasta e siga BOOTSTRAP.md. Não instalar APK que não foi gerado/verificado. iOS necessita macOS/Xcode. Sem licença aberta definida; não publicar dados reais, segredos ou referência visual sem revisão.
+Se a branch já estiver incorporada a main, use main. O script verifica o SHA-256 do JAR, executa o wrapper, compila o Android e roda os testes de unidade. Em caso de sucesso, o APK fica em androidApp/build/outputs/apk/debug/androidApp-debug.apk. Para instalação, use Android Studio e depuração USB autorizada no Samsung. iOS exige macOS/Xcode; host e extensões ainda pendentes.
+
+[Registro de execução e impedimentos](docs/testing/RT-001-002_BUILD_EVIDENCE.md). Não declare sucesso antes dos testes. Sem licença aberta do aplicativo; wrapper Gradle tem licença upstream própria. Não publicar dados reais, segredos ou referência visual sem revisão.

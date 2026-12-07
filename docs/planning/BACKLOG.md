@@ -1,6 +1,6 @@
 # Backlog
 
-RT-001 e RT-003 iniciados parcialmente: scaffold e tokens básicos escritos, não compilados. Demais itens planejados. Não confundir publicação de arquivos com aceite.
+RT-001 e RT-002 em andamento: wrapper oficial fixado e recuperado, configuração de build revisada, testes de estado e script Windows preparados. Build/testes pendentes por ausência de SDK/Gradle e DNS no ambiente de execução. RT-003 iniciado anteriormente. Consulte [evidência RT-001/002](../testing/RT-001-002_BUILD_EVIDENCE.md). Não confundir publicação de arquivos com aceite.
 
 - RT-001: V0.1 scaffold KMP/Compose, Gradle, build Android/iOS.
 - RT-002: V0.1 source sets, testes, CI.
