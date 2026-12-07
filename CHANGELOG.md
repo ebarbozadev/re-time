@@ -30,3 +30,8 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - V0.8: exportação CSV, backup e restauração de configurações criptografadas, rascunho de privacidade e checklist de beta. Conta, sincronização, histórico em backup, assinatura, entitlements e lojas pendentes.
 - CI: build Android + testes e APK verificado em bec39fe, run 47744191817. Revisão posterior encontrou falha de resolução de KSP, reexecução solicitada; o estado do CI atual deve ser consultado antes de liberar. Sem tag/release V0.2–V0.8.
 - Referência visual aprovada revisada; sem screenshot da revisão integrada, fonte do sistema provisória e personalização visual adicional pendente. [Evidências](docs/testing/V02-V08_EVIDENCE.md).
+
+### Evidências posteriores do mesmo ciclo
+- Revisão 7f96772: a segunda tentativa do run 47744752625 passou (build, testes, APK). Primeira falha de resolução KSP permanece registrada.
+- Domínio revisado (blob 9e3dfbbc1147f500a535a453d4fb888344abc541): 17 verificações locais passaram, incluindo pausa condicionada à permissão.
+- Revisão 282d33f: workflows Android 47745299628 e iOS 47745299617 disparados; consultar logs/conclusão. Não substituem gates de hardware. 
