@@ -1,6 +1,6 @@
 # Backlog
 
-RT-001 e RT-002 em andamento: wrapper oficial fixado e recuperado, configuração de build revisada, testes de estado e script Windows preparados. Build/testes pendentes por ausência de SDK/Gradle e DNS no ambiente de execução. RT-003 iniciado anteriormente. Consulte [evidência RT-001/002](../testing/RT-001-002_BUILD_EVIDENCE.md). Não confundir publicação de arquivos com aceite.
+RT-001 e RT-002 em andamento: wrapper oficial fixado e recuperado, configuração de build revisada, testes de estado e script Windows preparados. Build/testes pendentes por ausência de SDK/Gradle e DNS no ambiente de execução. RT-003/004/005 em andamento: UI navegável, modelos e POC de leitura Android; seis verificações puras Kotlin passaram, build da nova revisão e validação em dispositivo pendentes. O mantenedor relata que a revisão anterior abriu no emulador. Consulte [evidência POC](../testing/RT-003-005_USAGE_POC.md). Consulte [evidência RT-001/002](../testing/RT-001-002_BUILD_EVIDENCE.md). Não confundir publicação de arquivos com aceite.
 
 - RT-001: V0.1 scaffold KMP/Compose, Gradle, build Android/iOS.
 - RT-002: V0.1 source sets, testes, CI.

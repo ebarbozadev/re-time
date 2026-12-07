@@ -26,3 +26,6 @@
 | Gate V0.1 | Aberto; V0.2 não autorizada |
 
 Em Windows, instalar JDK 17 e SDK 36 + Build Tools 35.0.0 pelo Android Studio, configurar JAVA_HOME e SDK (ANDROID_HOME ou local.properties ignorado pelo Git), aceitar licenças. Executar scripts/verify-android.ps1. Registrar resultado e falhas com comandos e logs sanitizados. Nenhum dado pessoal, APK ou cache deve ser commitado. O workflow Android, se publicado e habilitado, oferece evidência independente; não assumir sucesso pela existência do arquivo YAML.
+
+## Retorno do mantenedor
+O mantenedor informou que conseguiu abrir o projeto e executá-lo no emulador, visualizando a tela inicial de permissão. É evidência relatada de execução da revisão anterior, não resultado de logs/testes automatizados ou da nova POC. RT-001/002 seguem em andamento (iOS e CI pendentes).
