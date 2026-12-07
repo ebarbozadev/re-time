@@ -1,6 +1,7 @@
 package com.ebarbozadev.retime.shared
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -62,21 +63,9 @@ private fun ruleValue(rule: RuleRecord): String = when(rule.kind) {
 private fun elapsed(value: Long?): String = value?.let(::formatUsageDuration) ?: "—"
 private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10)+"/"+value.substring(5,7) else value
 
-@Composable private fun ReTimeTheme(theme: String, content: @Composable () -> Unit) {
-    val dark=theme=="Dark" || (theme=="System" && isSystemInDarkTheme())
-    val scheme=if(dark) darkColorScheme(
-        primary=Color(0xFF9EB0FF),onPrimary=Color(0xFF17234A),background=Color(0xFF15171B),
-        surface=Color(0xFF1D2025),onBackground=Color(0xFFF2F3F5),onSurface=Color(0xFFF2F3F5),
-        onSurfaceVariant=Color(0xFFB6BDC7),outline=Color(0xFF40454E),surfaceVariant=Color(0xFF252932)
-    ) else lightColorScheme(
-        primary=Color(0xFF3559DB),onPrimary=Color.White,background=Color(0xFFF8F9FA),
-        surface=Color.White,onBackground=Color(0xFF17191C),onSurface=Color(0xFF17191C),
-        onSurfaceVariant=Color(0xFF59616B),outline=Color(0xFFE6E8EC),surfaceVariant=Color(0xFFEEF0F3)
-    )
-    MaterialTheme(colorScheme=scheme,content=content)
-}
 @Composable fun ReTimeScreen(s: ProductState, icons: Map<String,ImageBitmap>, actions: ProductActions) {
     var page by remember { mutableStateOf(Page.Home) }
+    var controlSection by remember { mutableStateOf("") }
     var selected by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
     var category by remember { mutableStateOf("") }
@@ -90,16 +79,19 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val categories=s.settings.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
     fun newRule(app: String?=null) {
         val target=app ?: s.catalog.firstOrNull { it.canControl }?.id
-        if(target!=null) ruleDraft=RuleRecord("",target,false,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
-        else if(categories.isNotEmpty()) ruleDraft=RuleRecord("",categories.first(),true,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
+        ruleDraft=when {
+            target!=null -> RuleRecord("",target,false,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
+            categories.isNotEmpty() -> RuleRecord("",categories.first(),true,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
+            else -> RuleRecord("","",false,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
+        }
     }
 
     ReTimeTheme(s.theme) {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
-                key(page,selected) {
-                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=16.dp),
-                        verticalArrangement=Arrangement.spacedBy(16.dp)) {
+                key(page,selected,controlSection) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(horizontal=18.dp,vertical=16.dp),
+                        verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         val id=selected
                         if(id!=null) {
                             Row(verticalAlignment=Alignment.CenterVertically) {
@@ -110,25 +102,33 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                             AppDetail(s,id,icons[id],actions,{newRule(id)},{ruleDraft=it})
                         } else {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-                                Text(page.title,fontSize=28.sp,lineHeight=34.sp,fontWeight=FontWeight.Bold)
-                                if(page==Page.Control) Button(onClick={newRule()},enabled=s.catalog.any { it.canControl } || categories.isNotEmpty(),shape=Shape) { Text("+ Nova regra") }
-                                else TextButton(onClick=actions.refresh,enabled=!s.loading) { Text("Atualizar") }
+                                if(page==Page.Control && controlSection.isNotEmpty()) {
+                                    Row(Modifier.weight(1f),verticalAlignment=Alignment.CenterVertically) {
+                                        TextButton(onClick={controlSection=""}) { Text("‹") }
+                                        PageTitle(when(controlSection) { "rules"->"Regras";"profiles"->"Perfis";else->"Intervenções" })
+                                    }
+                                } else PageTitle(page.title)
+                                if(page==Page.Control) {
+                                    if(controlSection.isEmpty() || controlSection=="rules") SoftButton("+ Nova regra",{newRule()},enabled=!s.loading)
+                                    else if(controlSection=="profiles") SoftButton("+ Novo perfil",{profileDraft=ProfileRecord("","")},enabled=!s.loading)
+                                } else TextButton(onClick=actions.refresh,enabled=!s.loading) { Text("Atualizar") }
                             }
                             if(s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
                             s.error?.let { Panel("Operação indisponível",it) }
                             when(page) {
                                 Page.Home -> {
                                     Small(s.dateLabel)
-                                    BigMetric(elapsed(s.today?.observedMillis),"Uso observado de aplicativos")
-                                    UsagePermission(s,actions)
+                                    BigMetric(elapsed(s.today?.observedMillis),"Uso observado de aplicativos",
+                                        "Estimativa parcial dos eventos Android · não equivale ao tempo de tela certificado.")
+                                    if(s.access!=UsageAccess.Authorized) UsagePermission(s,actions)
                                     if("chart" !in s.hiddenDashboardSections) DayChart(s.today)
                                     if("metrics" !in s.hiddenDashboardSections) {
                                     val n=s.notifications.count { it.at>=s.currentDayStart && it.at<=s.now }
                                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        MetricBox("Desbloqueios",s.today?.unlocks?.toString() ?: "—",Modifier.weight(1f))
-                                        MetricBox("Notificações",if(n>0 || s.listenerConnected && s.notificationsAllowed) n.toString() else "—",Modifier.weight(1f))
+                                        MetricBox("Desbloqueios",s.today?.unlocks?.toString() ?: "—",Modifier.weight(1f),Glyph.Lock)
+                                        MetricBox("Notificações",if(n>0 || s.listenerConnected && s.notificationsAllowed) n.toString() else "—",Modifier.weight(1f),Glyph.Bell)
                                     }
-                                    Small("Contagens observadas; notificações não incluem o período anterior à conexão do serviço.")
+                                    InfoNote("Contagens observadas; notificações não incluem o período anterior à conexão do serviço.")
                                     }
                                     if("apps" !in s.hiddenDashboardSections) {
                                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -136,8 +136,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         TextButton(onClick={page=Page.Apps}) { Text("Ver todos") }
                                     }
                                     if(s.todayApps.isEmpty()) Small("Nenhuma duração observada disponível para hoje.")
-                                    s.todayApps.sortedByDescending { it.millis }.take(5).forEach { row ->
-                                        UsageRow(s,row.appId,row.millis,icons[row.appId],onClick={page=Page.Apps;selected=row.appId})
+                                    Column {
+                                        s.todayApps.sortedByDescending { it.millis }.take(5).forEach { row ->
+                                            UsageRow(s,row.appId,row.millis,icons[row.appId],onClick={page=Page.Apps;selected=row.appId})
+                                        }
                                     }
                                     }
                                     if("goals" !in s.hiddenDashboardSections) GoalsSection(s,actions,{goalDraft=it})
@@ -145,105 +147,155 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     TextButton(onClick={page=Page.Settings}) { Text("Personalizar painel") }
                                 }
                                 Page.Apps -> {
-                                    OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Buscar aplicativo")},shape=Shape)
+                                    EditorialField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Buscar aplicativo")},shape=Shape,leadingIcon={GlyphIcon(Glyph.Search,MaterialTheme.colorScheme.onSurfaceVariant,20)})
                                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        FilterChip(selected=category.isEmpty(),onClick={category=""},label={Text("Todos")})
-                                        categories.forEach { c -> FilterChip(selected=category==c,onClick={category=c},label={Text(c)}) }
+                                        EditorialChip(selected=category.isEmpty(),onClick={category=""},label={Text("Todos")})
+                                        categories.forEach { c -> EditorialChip(selected=category==c,onClick={category=c},label={Text(c)}) }
                                     }
                                     val used=s.todayApps.associateBy { it.appId }
                                     val visible=catalog.filter {
                                         (category.isEmpty() || s.settingsFor(it.id).category==category) &&
                                             (it.name.contains(search,true)||it.id.contains(search,true))
                                     }.sortedWith(compareByDescending<CatalogApp> { used[it.id]?.millis ?: -1L }.thenBy { it.name.lowercase() })
-                                    Small("Aplicativos visíveis ao Android. — indica duração não observada, não zero.")
+                                    InfoNote("Aplicativos visíveis ao Android. — indica duração não observada, não zero.")
                                     if(visible.isEmpty()&&!s.loading) Small("Nenhum aplicativo encontrado.")
-                                    visible.forEach { item -> UsageRow(s,item.id,used[item.id]?.millis,icons[item.id],onClick={selected=item.id}) }
+                                    Column {
+                                        visible.forEach { item -> UsageRow(s,item.id,used[item.id]?.millis,icons[item.id],onClick={selected=item.id}) }
+                                    }
                                 }
                                 Page.Control -> {
-                                    if(!s.interventionConsent || !s.interventionReady) {
-                                        Panel("Intervenções não conectadas","As regras podem ser salvas; isso não significa que o Android esteja aplicando bloqueios.")
-                                        OutlinedButton(onClick={if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent"},shape=Shape) { Text("Configurar intervenções") }
-                                    }
-                                    else Panel("Intervenções experimentais","Horários, bloqueio permanente e pausa podem redirecionar apps elegíveis. Contadores estimados não disparam bloqueios rígidos.")
-                                    Section("Regras")
-                                    if(s.rules.isEmpty()) Small("Nenhuma regra configurada. Crie limites individuais ou coletivos.")
-                                    s.rules.sortedBy { it.target }.forEach { rule ->
-                                        Surface(shape=Shape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().border(1.dp,MaterialTheme.colorScheme.outline,Shape)) {
-                                            Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
-                                                Column(Modifier.weight(1f).clickable { ruleDraft=rule }) {
-                                                    Text(if(rule.group) rule.target+" · categoria" else s.appName(rule.target),fontWeight=FontWeight.SemiBold)
-                                                    Small(ruleName(rule)+" · "+ruleValue(rule))
-                                                    Small(levelNames[runCatching { RestrictionLevel.valueOf(rule.level) }.getOrNull()] ?: rule.level)
+                                    val connected=s.interventionConsent && s.interventionReady
+                                    val configure={if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent"}
+                                    if(controlSection.isEmpty() && s.rules.isEmpty()) {
+                                        Column(Modifier.fillMaxWidth().padding(top=32.dp,bottom=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                            verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                                            Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(50)),
+                                                contentAlignment=Alignment.Center) { GlyphIcon(Glyph.Shield,MaterialTheme.colorScheme.primary,44) }
+                                            Text("Nenhuma regra configurada",fontSize=20.sp,fontWeight=FontWeight.Bold,textAlign=TextAlign.Center)
+                                            Text("Crie limites de uso, defina perfis e configure intervenções para um uso mais consciente.",
+                                                fontSize=13.sp,lineHeight=19.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,textAlign=TextAlign.Center)
+                                            if(!connected) Button(onClick=configure,shape=Shape) { Text("Configurar intervenções") }
+                                            else Button(onClick={newRule()},shape=Shape) { Text("Criar primeira regra") }
+                                            if(!connected) InfoNote("Intervenções não conectadas. As regras podem ser salvas sem ativar o serviço.")
+                                        }
+                                        Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                                            MenuCard(Glyph.Profile,"Perfis",if(s.profiles.isEmpty()) "Crie perfis de trabalho, estudo ou descanso." else "${s.profiles.size} perfil(is) configurado(s).") { controlSection="profiles" }
+                                            MenuCard(Glyph.Rules,"Regras","Defina limites individuais ou coletivos.") { controlSection="rules" }
+                                            MenuCard(Glyph.History,"Intervenções registradas","Veja o histórico de intervenções.") { controlSection="history" }
+                                        }
+                                    } else {
+                                        if(controlSection.isEmpty() || controlSection=="rules") {
+                                            if(!connected) {
+                                                Panel("Intervenções não conectadas","As regras podem ser salvas; isso não significa que o Android esteja aplicando bloqueios.")
+                                                Button(onClick=configure,shape=Shape) { Text("Configurar intervenções") }
+                                            } else InfoNote("Intervenções experimentais: horários, bloqueio permanente e pausa em apps elegíveis. Contadores estimados não disparam bloqueios rígidos.",true)
+                                            Section("Regras")
+                                            if(s.rules.isEmpty()) InfoNote("Nenhuma regra configurada. Use Nova regra para começar.",true)
+                                            s.rules.sortedBy { it.target }.forEach { rule ->
+                                                Surface(shape=Shape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.fillMaxWidth().border(1.dp,MaterialTheme.colorScheme.outlineVariant,Shape)) {
+                                                    Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)) {
+                                                        Column(Modifier.weight(1f).clickable { ruleDraft=rule }) {
+                                                            Text(if(rule.group) rule.target+" · categoria" else s.appName(rule.target),fontWeight=FontWeight.SemiBold)
+                                                            Small(ruleName(rule)+" · "+ruleValue(rule))
+                                                            Small(levelNames[runCatching { RestrictionLevel.valueOf(rule.level) }.getOrNull()] ?: rule.level)
+                                                        }
+                                                        EditorialSwitch(rule.enabled,{actions.saveRule(rule.copy(enabled=it))},!s.loading,"Ativar regra")
+                                                    }
                                                 }
-                                                Switch(checked=rule.enabled,onCheckedChange={actions.saveRule(rule.copy(enabled=it))},enabled=!s.loading)
                                             }
                                         }
-                                    }
-                                    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-                                        Section("Perfis")
-                                        TextButton(onClick={profileDraft=ProfileRecord("","")}) { Text("Novo perfil") }
-                                    }
-                                    if(s.profiles.isEmpty()) Small("Crie perfis de trabalho, estudo ou descanso. Associe regras ao perfil no editor.")
-                                    s.profiles.forEach { profile ->
-                                        Row(Modifier.fillMaxWidth().clickable { profileDraft=profile }.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
-                                            Column(Modifier.weight(1f)) {
-                                                Text(profile.name,fontWeight=FontWeight.SemiBold)
-                                                Small(if(profile.scheduled) clock(profile.startMinute)+" – "+clock(profile.endMinute) else "Ativação manual")
+                                        if(controlSection.isEmpty() || controlSection=="profiles") {
+                                            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
+                                                Section("Perfis")
+                                                SoftButton("+ Novo perfil",{profileDraft=ProfileRecord("","")})
                                             }
-                                            Switch(profile.enabled,{actions.saveProfile(profile.copy(enabled=it))},enabled=!s.loading)
+                                            if(s.profiles.isEmpty()) Small("Crie perfis de trabalho, estudo ou descanso. Associe regras ao perfil no editor.")
+                                            Column {
+                                                s.profiles.forEach { profile ->
+                                                    Row(Modifier.fillMaxWidth().clickable { profileDraft=profile }.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically) {
+                                                        IconTile(Glyph.Profile)
+                                                        Spacer(Modifier.width(12.dp))
+                                                        Column(Modifier.weight(1f)) {
+                                                            Text(profile.name,fontWeight=FontWeight.SemiBold)
+                                                            Small(if(profile.scheduled) clock(profile.startMinute)+" – "+clock(profile.endMinute) else "Ativação manual")
+                                                        }
+                                                        EditorialSwitch(profile.enabled,{actions.saveProfile(profile.copy(enabled=it))},!s.loading,"Ativar perfil")
+                                                    }
+                                                    Line()
+                                                }
+                                            }
                                         }
-                                        Line()
-                                    }
-                                    Section("Intervenções registradas")
-                                    if(s.interventions.isEmpty()) Small("Nenhuma intervenção registrada.")
-                                    s.interventions.take(8).forEach { event ->
-                                        Text(s.appName(event.appId),fontWeight=FontWeight.Medium)
-                                        Small((s.timeLabels[event.at] ?: "")+" · "+event.outcome)
-                                        Line()
+                                        if(controlSection.isEmpty() || controlSection=="history") {
+                                            Section("Intervenções registradas")
+                                            if(s.interventions.isEmpty()) InfoNote("Nenhuma intervenção registrada.",true)
+                                            Column {
+                                                s.interventions.take(8).forEach { event ->
+                                                    Column(Modifier.fillMaxWidth().padding(vertical=10.dp)) {
+                                                        Text(s.appName(event.appId),fontWeight=FontWeight.Medium)
+                                                        Small((s.timeLabels[event.at] ?: "")+" · "+event.outcome)
+                                                    }
+                                                    Line()
+                                                }
+                                            }
+                                        }
                                     }
                                 }
                                 Page.Analysis -> AnalysisPage(s,actions,{classDraft=it},{goalDraft=it},{ruleDraft=it},{confirm="export"})
                                 Page.Settings -> {
-                                    Section("Permissões e integridade")
-                                    SettingAction("Acesso aos dados de uso",if(s.access==UsageAccess.Authorized) "Autorizado" else "Não autorizado",actions.usageSettings)
-                                    ToggleRow("Atualizar uso em segundo plano",s.backgroundMonitoring,actions.setBackgroundMonitoring)
-                                    Small("Opcional, atualização local agendada a cada 30 minutos, sujeita às otimizações do Android. Não é um cronômetro em tempo real.")
-                                    SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Autorizado, aguardando conexão" else "Não autorizado",actions.notificationSettings)
+                                    PageSection("Permissões e integridade")
+                                    SettingAction("Acesso aos dados de uso",if(s.access==UsageAccess.Authorized) "Autorizado" else "Não autorizado",Glyph.Shield,true,actions.usageSettings)
+                                    ToggleRow("Atualizar uso em segundo plano",s.backgroundMonitoring,onChange=actions.setBackgroundMonitoring)
+                                    Small("Atualização local agendada a cada 30 minutos, sujeita às otimizações do Android. Não é um cronômetro em tempo real.")
+                                    Line()
+                                    SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Autorizado, aguardando conexão" else "Não autorizado",Glyph.Bell,true,actions.notificationSettings)
                                     ToggleRow("Consentir intervenções",s.interventionConsent) { if(it) confirm="consent" else actions.setInterventionConsent(false) }
                                     Small("O serviço usa somente o identificador do app ativo. Não lê texto, tela ou mensagens. Você pode revogar o acesso a qualquer momento.")
-                                    SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado") { if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent" }
+                                    Line()
+                                    SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado",Glyph.Bolt,true) { if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent" }
                                     if(!s.interventionConsent) Small("O aplicativo não age sobre outros apps sem consentimento interno.")
-                                    Section("Aparência")
-                                    Choice("Tema",s.theme,listOf("System" to "Automático","Light" to "Claro","Dark" to "Escuro"),actions.setTheme)
-                                    Small("Tokens claros aprovados; tema escuro provisório e fonte do sistema até validação visual.")
-                                    Section("Personalizar painel")
-                                    dashboardSections.forEach { (key,label) ->
-                                        ToggleRow(label,key !in s.hiddenDashboardSections) { actions.setDashboardSection(key,it) }
+                                    Spacer(Modifier.height(8.dp))
+                                    PageSection("Aparência")
+                                    Choice("Tema",s.theme,listOf("System" to "Automático","Light" to "Claro","Dark" to "Escuro"),actions.setTheme,Glyph.Sun)
+                                    InfoNote("O tema segue sua preferência. A tipografia Inter e os números tabulares são usados na interface compartilhada.",true)
+                                    Spacer(Modifier.height(6.dp))
+                                    PageSection("Personalizar painel")
+                                    Column {
+                                        dashboardSections.forEach { (key,label) ->
+                                            val glyph=when(key) { "chart"->Glyph.Chart;"metrics"->Glyph.Lock;"apps"->Glyph.Grid;"goals"->Glyph.Target;else->Glyph.Layers }
+                                            ToggleRow(label,key !in s.hiddenDashboardSections,glyph) { actions.setDashboardSection(key,it) }
+                                            Line()
+                                        }
                                     }
-                                    Section("Dados e privacidade")
-                                    SettingAction("Exportar histórico CSV","Arquivo local, contém nomes e uso de apps") { confirm="export" }
-                                    SettingAction("Backup criptografado","Somente configurações, sem histórico ou conta") { passwordMode="backup" }
-                                    SettingAction("Restaurar configurações","Substitui regras, perfis, categorias e metas") { passwordMode="restore" }
-                                    SettingAction("Excluir histórico","Mantém configurações e impede reimportação anterior") { confirm="delete" }
-                                    Section("Conta")
-                                    Small("O Re:Time funciona sem cadastro. Login Google/Apple e sincronização em nuvem não foram configurados.")
-                                    Section("Sobre")
-                                    Small("Re:Time · revisão de desenvolvimento. Histórico estimado; funcionalidades e políticas sujeitas à validação em dispositivos reais.")
+                                    Spacer(Modifier.height(8.dp))
+                                    PageSection("Dados e privacidade")
+                                    Column {
+                                        SettingAction("Exportar histórico CSV","Arquivo local, contém nomes e uso de apps",Glyph.Download) { confirm="export" }
+                                        SettingAction("Backup criptografado","Somente configurações, sem histórico ou conta",Glyph.Cloud) { passwordMode="backup" }
+                                        SettingAction("Restaurar configurações","Substitui regras, perfis, categorias e metas",Glyph.Restore) { passwordMode="restore" }
+                                        SettingAction("Excluir histórico","Mantém configurações e impede reimportação anterior",Glyph.Trash) { confirm="delete" }
+                                    }
+                                    PageSection("Conta")
+                                    InfoNote("O Re:Time funciona sem cadastro. Login Google/Apple e sincronização em nuvem não foram configurados.",true)
+                                    PageSection("Sobre")
+                                    InfoNote("Re:Time · revisão de desenvolvimento. Histórico estimado; funcionalidades e políticas sujeitas à validação em dispositivos reais.",true)
                                 }
                             }
                         }
                     }
                 }
                 Line()
-                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.surface).padding(vertical=4.dp),horizontalArrangement=Arrangement.SpaceEvenly) {
+                Row(Modifier.fillMaxWidth().background(MaterialTheme.colorScheme.background).padding(horizontal=8.dp,vertical=6.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
                     Page.entries.forEach { item ->
                         val active=item==page
                         val color=if(active) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                        Column(Modifier.weight(1f).heightIn(min=54.dp).semantics { this.selected=active }
-                            .clickable(role=Role.Tab) { page=item;selected=null },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
-                            PageIcon(item,color)
-                            Spacer(Modifier.height(4.dp))
-                            Text(item.label,fontSize=10.sp,color=color,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Normal,maxLines=1)
+                        val glyph=when(item) { Page.Home->Glyph.Home;Page.Apps->Glyph.Grid;Page.Control->Glyph.Shield;Page.Analysis->Glyph.Chart;Page.Settings->Glyph.Settings }
+                        Column(Modifier.weight(1f).heightIn(min=58.dp).clip(RoundedCornerShape(12.dp))
+                            .background(if(active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
+                            .semantics { this.selected=active }
+                            .clickable(role=Role.Tab) { page=item;selected=null;controlSection="" },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                            GlyphIcon(glyph,color,22)
+                            Spacer(Modifier.height(5.dp))
+                            Text(item.label,fontSize=11.sp,color=color,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Medium,maxLines=1,letterSpacing=0.sp)
                         }
                     }
                 }
@@ -256,12 +308,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         goalDraft?.let { GoalEditor(it,categories,{goalDraft=null},{g->actions.saveGoal(g);goalDraft=null},{id->actions.deleteGoal(id);goalDraft=null}) }
         classDraft?.let { slice ->
             var label by remember(slice) { mutableStateOf(slice.classification) }
-            AlertDialog(onDismissRequest={classDraft=null},title={Text("Classificar sessão")},text={
+            EditorialDialog(onDismissRequest={classDraft=null},title={Text("Classificar sessão")},text={
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Small(s.appName(slice.appId)+" · "+formatUsageDuration(slice.end-slice.start))
-                    OutlinedTextField(label,{label=it.take(60)},label={Text("Classificação personalizada")},singleLine=true)
+                    EditorialField(label,{label=it.take(60)},label={Text("Classificação personalizada")},singleLine=true)
                 }
-            },confirmButton={TextButton(onClick={actions.reclassify(slice,label);classDraft=null}){Text("Salvar")}},
+            },confirmButton={Button(onClick={actions.reclassify(slice,label);classDraft=null}){Text("Salvar")}},
                 dismissButton={TextButton(onClick={classDraft=null}){Text("Cancelar")}})
         }
         if(confirm.isNotEmpty()) {
@@ -271,8 +323,8 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 "export"->"O CSV contém nomes dos aplicativos e durações observadas. Escolha um destino seguro. A exportação não é criptografada."
                 else->"Esta ação exclui observações, sessões, notificações e eventos de intervenção salvos. Não apaga dados nativos do Android. Não reimportaremos períodos anteriores à exclusão."
             }
-            AlertDialog(onDismissRequest={confirm=""},title={Text(title)},text={Text(body)},
-                confirmButton={TextButton(onClick={when(confirm){"consent"->{actions.setInterventionConsent(true);actions.accessibilitySettings()};"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
+            EditorialDialog(onDismissRequest={confirm=""},title={Text(title)},text={Text(body)},
+                confirmButton={Button(onClick={when(confirm){"consent"->{actions.setInterventionConsent(true);actions.accessibilitySettings()};"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
                 dismissButton={TextButton(onClick={confirm=""}){Text("Cancelar")}})
         }
         if(passwordMode.isNotEmpty()) PasswordDialog(passwordMode=="restore",{passwordMode=""},{password->
@@ -286,45 +338,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     if(s.access!=UsageAccess.Authorized) {
         Panel("Acesso ao uso",accessMessage(s.access)+" O histórico já salvo pode ser consultado; não serão coletados novos dados sem autorização.")
         OutlinedButton(onClick=a.usageSettings,shape=Shape) { Text("Permitir acesso") }
-    } else Small("Estimativa parcial dos eventos Android · não equivale ao tempo de tela certificado.")
+    } else Unit
 }
-@Composable private fun Small(value: String) {
-    Text(value,color=MaterialTheme.colorScheme.onSurfaceVariant,fontSize=13.sp,lineHeight=18.sp)
-}
-@Composable private fun Section(value: String) { Text(value,fontSize=16.sp,fontWeight=FontWeight.SemiBold) }
-@Composable private fun Line() { HorizontalDivider(color=MaterialTheme.colorScheme.outline) }
-@Composable private fun BigMetric(value: String,label: String) {
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Small(label)
-        Text(value,style=MaterialTheme.typography.displaySmall.copy(fontFeatureSettings="tnum"),fontWeight=FontWeight.Bold)
-    }
-}
-@Composable private fun MetricBox(label: String,value: String,modifier: Modifier=Modifier) {
-    Surface(modifier.border(1.dp,MaterialTheme.colorScheme.outline,Shape),shape=Shape,color=MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-            Small(label); Text(value,style=MaterialTheme.typography.headlineSmall.copy(fontFeatureSettings="tnum"),fontWeight=FontWeight.Bold)
-        }
-    }
-}
-@Composable private fun Panel(title: String,body: String) {
-    Surface(Modifier.fillMaxWidth().border(1.dp,MaterialTheme.colorScheme.outline,Shape),shape=Shape,color=MaterialTheme.colorScheme.surface) {
-        Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) { Text(title,fontWeight=FontWeight.SemiBold,fontSize=14.sp); Small(body) }
-    }
-}
-@Composable private fun ToggleRow(label: String,value: Boolean,onChange: (Boolean)->Unit) {
-    Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        Text(label,Modifier.weight(1f),fontSize=14.sp)
-        Switch(value,onChange)
-    }
-}
-@Composable private fun SettingAction(label: String,description: String,action: ()->Unit) {
-    Row(Modifier.fillMaxWidth().clickable(onClick=action).heightIn(min=52.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically) {
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) { Text(label,fontWeight=FontWeight.Medium); Small(description) }
-        Text("›",fontSize=24.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    Line()
-}
-@Composable private fun AppIcon2(name: String,icon: ImageBitmap?,size: Int=40) {
+@Composable private fun AppIcon2(name: String,icon: ImageBitmap?,size: Int=44) {
     if(icon!=null) Image(icon,null,Modifier.size(size.dp))
     else Box(Modifier.size(size.dp).background(MaterialTheme.colorScheme.surfaceVariant,Shape),contentAlignment=Alignment.Center) {
         Text(name.firstOrNull()?.uppercase() ?: "?",fontWeight=FontWeight.SemiBold)
@@ -338,12 +354,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
 }
 @Composable private fun UsageRow(s: ProductState,id: String,millis: Long?,icon: ImageBitmap?,onClick:()->Unit) {
     val rule=s.rules.filter { it.enabled&&!it.group&&it.target==id&&it.kind==RuleKind.Daily.name&&it.days and (1 shl s.weekday)!=0&&(it.profile.isBlank()||it.profile in s.currentProfiles()) }.minByOrNull { it.amount }
-    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).heightIn(min=56.dp).padding(vertical=8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
+    Row(Modifier.fillMaxWidth().clickable(onClick=onClick).heightIn(min=76.dp).padding(vertical=10.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         AppIcon2(s.appName(id),icon)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(5.dp)) {
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp),verticalAlignment=Alignment.Top) {
                 Column(Modifier.weight(1f)) {
-                    Text(s.appName(id),fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=14.sp)
+                    Text(s.appName(id),fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis,fontSize=15.sp,letterSpacing=(-0.15).sp)
                     Small(elapsed(millis))
                 }
                 Column(horizontalAlignment=Alignment.End) {
@@ -353,7 +369,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             }
             if(rule!=null&&millis!=null&&rule.amount>0) ProgressLine(millis.toFloat()/(rule.amount*60_000f))
         }
-        Text("›",fontSize=22.sp,color=MaterialTheme.colorScheme.onSurfaceVariant)
+        GlyphIcon(Glyph.Chevron,MaterialTheme.colorScheme.onSurfaceVariant,18)
     }
     Line()
 }
@@ -369,21 +385,21 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val divider=MaterialTheme.colorScheme.outline
     val description=labels.zip(values).joinToString("; ") { (l,v)->l+": "+elapsed(v) }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        Column(Modifier.height(122.dp),verticalArrangement=Arrangement.SpaceBetween) {
+        Column(Modifier.height(138.dp),verticalArrangement=Arrangement.SpaceBetween) {
             Small(elapsed(max)); Small(elapsed(max/2)); Small("0")
         }
         Column(Modifier.weight(1f)) {
-            Canvas(Modifier.fillMaxWidth().height(122.dp).semantics { contentDescription=description }) {
-                for(i in 0..4) { val y=size.height*i/4;drawLine(divider,Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
+            Canvas(Modifier.fillMaxWidth().height(138.dp).semantics { contentDescription=description }) {
+                for(i in 0..2) { val y=size.height*i/2;drawLine(divider,Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
                 val step=size.width/values.size
                 values.forEachIndexed { i,v-> if(v!=null&&v>0) {
                     val h=(size.height*v.toFloat()/max).coerceAtLeast(2.dp.toPx()).coerceAtMost(size.height)
-                    drawRoundRect(blue,Offset(i*step+step*.18f,size.height-h),Size(step*.64f,h),CornerRadius(2.dp.toPx()))
+                    drawRoundRect(blue,Offset(i*step+step*.22f,size.height-h),Size(step*.56f,h),CornerRadius(3.dp.toPx()))
                 } }
             }
             val stride=if(labels.size<=7) 1 else (labels.size+5)/6
-            Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
-                labels.filterIndexed { index,_->index%stride==0 }.forEach { Text(it,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant) }
+            Row(Modifier.fillMaxWidth().padding(top=4.dp),horizontalArrangement=Arrangement.SpaceBetween) {
+                labels.filterIndexed { index,_->index%stride==0 }.forEach { Text(it,fontSize=10.sp,color=MaterialTheme.colorScheme.onSurfaceVariant,letterSpacing=0.sp) }
             }
         }
     }
@@ -417,15 +433,15 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
     Small("Notificações observadas após a conexão do serviço.")
     Section("Organização")
-    OutlinedTextField(category,{category=it.take(60)},Modifier.fillMaxWidth(),label={Text("Categoria")},singleLine=true,shape=Shape)
+    EditorialField(category,{category=it.take(60)},Modifier.fillMaxWidth(),label={Text("Categoria")},singleLine=true,shape=Shape)
     val existing=s.settings.map { it.category }.filter { it.isNotBlank() }.distinct()
     if(existing.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        existing.forEach { FilterChip(category==it,{category=it},{Text(it)}) }
+        existing.forEach { EditorialChip(category==it,{category=it},{Text(it)}) }
     }
-    OutlinedTextField(classification,{classification=it.take(60)},Modifier.fillMaxWidth(),label={Text("Classificação")},singleLine=true,shape=Shape)
+    EditorialField(classification,{classification=it.take(60)},Modifier.fillMaxWidth(),label={Text("Classificação")},singleLine=true,shape=Shape)
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         (listOf("Produtivo","Lazer","Distração","Neutro")+s.settings.map { it.classification }.filter { it.isNotBlank() }).distinct().forEach {
-            FilterChip(classification==it,{classification=it},{Text(it)})
+            EditorialChip(classification==it,{classification=it},{Text(it)})
         }
     }
     Section("Exclusões independentes")
@@ -470,17 +486,17 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val effectiveDate=date.ifEmpty { s.date }
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
         listOf("Dia","Semana","Mês").forEach { label ->
-            FilterChip(period==label,{period=label;show=30},{Text(label)},modifier=Modifier.weight(1f))
+            EditorialChip(period==label,{period=label;show=30},{Text(label)},modifier=Modifier.weight(1f),wide=true)
         }
     }
-    if(period=="Dia") Choice("Data",effectiveDate,options,{date=it;show=30})
+    if(period=="Dia") Choice("Data",effectiveDate,options,{date=it;show=30},Glyph.Calendar)
     val start=if(period=="Semana") s.recentWeekStart else s.recentMonthStart
     val selected=if(period=="Dia") current.filter { it.date==effectiveDate }
         else current.filter { it.dayStart>=start && it.dayStart<=s.currentDayStart }
     val values=selected.mapNotNull { it.observedMillis }
     BigMetric(if(values.isEmpty()) "—" else elapsed(if(period=="Dia") values.sum() else (values.sum()/values.size)),
-        if(period=="Dia") "Uso observado" else "Média por dia com duração observada")
-    Small("Dias com duração: "+values.size+" · estimativas, não cobertura completa. Dados ausentes não entram na média.")
+        if(period=="Dia") "Uso observado" else "Média por dia com duração observada",
+        "Dias com duração: "+values.size+" · estimativas, não cobertura completa. Dados ausentes não entram na média.")
     if(period=="Dia") DayChart(selected.firstOrNull())
     else {
         Section("Histórico do período")
@@ -502,13 +518,13 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         }
         if(denominator>0) ProgressLine(value.toFloat()/denominator)
     }
-    Small("Soma de sessões por app; atividades simultâneas podem se sobrepor. Não equivale à união de tempo de tela.")
+    InfoNote("Soma de sessões por app; atividades simultâneas podem se sobrepor. Não equivale à união de tempo de tela.")
     Section("Comparação")
     val last=current.filter { it.date!=s.date && it.from==it.dayStart && it.until>=it.dayEnd && it.observedMillis!=null }.take(2)
     if(last.size==2 && last[0].dayEnd-last[0].dayStart==last[1].dayEnd-last[1].dayStart && last[0].dayStart==last[1].dayEnd) {
         val pct=changePercent(last[0].observedMillis,last[1].observedMillis,true)
         Small(if(pct==null) "Base de comparação indisponível." else "Dois dias civis consecutivos arquivados: "+(if(pct>=0) "+" else "")+((pct*10).toInt()/10.0)+"% de duração observada (estimativa).")
-    } else Small("Ainda não há dois dias consecutivos arquivados com janela equivalente.")
+    } else InfoNote("Ainda não há dois dias consecutivos arquivados com janela equivalente.",true)
     Section("Mapa de uso por horário")
     val heat=current.filter { it.dayStart>=s.recentWeekStart && it.dayStart<=s.currentDayStart }.take(7).reversed()
     if(heat.isEmpty()) Small("Sem observações para mapa de calor.")
@@ -525,21 +541,23 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     if(heat.isNotEmpty()) Small("Cada célula = uma hora local · cinza = não observado.")
     Section("Linha do tempo")
     if(slices.isEmpty()) Small("Nenhuma sessão disponível.")
-    slices.sortedByDescending { it.start }.take(show).forEach { slice ->
-        SettingAction(s.appName(slice.appId)+" · "+elapsed(slice.end-slice.start),
-            (s.timeLabels[slice.start] ?: "")+" – "+(s.timeLabels[slice.end] ?: "")+" · "+slice.classification.ifBlank { "Não classificado" }) { reclassify(slice) }
+    Column {
+        slices.sortedByDescending { it.start }.take(show).forEach { slice ->
+            SettingAction(s.appName(slice.appId)+" · "+elapsed(slice.end-slice.start),
+                (s.timeLabels[slice.start] ?: "")+" – "+(s.timeLabels[slice.end] ?: "")+" · "+slice.classification.ifBlank { "Não classificado" }) { reclassify(slice) }
+        }
     }
     if(slices.size>show) TextButton(onClick={show+=30}){Text("Mostrar mais")}
     GoalsSection(s,a,goal)
     Insights(s,editRule)
     Section("Relatório")
-    TextButton(onClick=export){Text("Exportar histórico CSV")}
+    SoftButton("Exportar histórico CSV",export,modifier=Modifier.fillMaxWidth(),icon=Glyph.Download)
     Small("O relatório em tela reflete o período selecionado. O CSV contém as durações por app armazenadas.")
 }
 @Composable private fun GoalsSection(s: ProductState,a: ProductActions,edit:(GoalRecord)->Unit) {
     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
         Section("Metas")
-        TextButton(onClick={edit(GoalRecord("","",60))}) { Text("Nova meta") }
+        SoftButton("+ Nova meta",{edit(GoalRecord("","",60))})
     }
     if(s.goals.isEmpty()) Small("Defina uma meta de tempo, sem criar bloqueio.")
     s.goals.forEach { goal ->
@@ -562,10 +580,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val peak=day?.hours()?.mapIndexedNotNull { index,value -> value?.let { index to it } }?.maxByOrNull { it.second }
     if(day!=null && peak!=null) {
         val hour=day.hourLabels.split("|").getOrNull(peak.first) ?: "—"
-        Panel("Maior uso observado hoje",hour+" · "+elapsed(peak.second)+" de atividades observadas nesta faixa. Não é uma previsão de comportamento.")
+        InsightPanel("Maior uso observado hoje",hour+" · "+elapsed(peak.second)+" de atividades observadas nesta faixa. Não é uma previsão de comportamento.")
     }
     val opened=s.todayApps.filter { (it.openings ?: 0)>0 }.maxByOrNull { it.openings ?: 0 }
-    if(opened!=null) Small("Maior número de aberturas observadas: "+s.appName(opened.appId)+" · "+opened.openings)
+    if(opened!=null) InfoNote("Maior número de aberturas observadas: "+s.appName(opened.appId)+" · "+opened.openings)
     if(peak==null&&opened==null) Small("Aguardando eventos reais para identificar padrões.")
     Section("Recomendações")
     val prior=s.currentZoneDays.filter { it.date!=s.date&&it.from==it.dayStart&&it.until>=it.dayEnd }.take(7)
@@ -579,29 +597,14 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             TextButton(onClick={edit(rule.copy(amount=candidate))}){Text("Revisar proposta")}
         }
     }
-    if(count==0) Small("Ainda não há evidência suficiente para sugerir uma alteração de limite. Nenhuma regra é modificada automaticamente.")
+    if(count==0) InfoNote("Ainda não há evidência suficiente para sugerir uma alteração de limite. Nenhuma regra é modificada automaticamente.",true)
 }
 
-@Composable private fun Choice(label: String,value: String,options: List<Pair<String,String>>,change:(String)->Unit) {
-    var expanded by remember { mutableStateOf(false) }
-    Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Small(label)
-        Box {
-            OutlinedButton(onClick={expanded=true},modifier=Modifier.fillMaxWidth(),enabled=options.isNotEmpty(),shape=Shape) {
-                Text(options.firstOrNull { it.first==value }?.second ?: value.ifBlank { "Selecionar" },Modifier.weight(1f),textAlign=TextAlign.Start,maxLines=2)
-                Text("⌄")
-            }
-            DropdownMenu(expanded,{expanded=false},modifier=Modifier.heightIn(max=320.dp)) {
-                options.forEach { (id,name)->DropdownMenuItem(text={Text(name)},onClick={change(id);expanded=false}) }
-            }
-        }
-    }
-}
 @Composable private fun DaysEditor(days:Int,change:(Int)->Unit) {
     Small("Dias da semana")
     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom").forEachIndexed { i,label ->
-            FilterChip(days and (1 shl i)!=0,{change(days xor (1 shl i))},{Text(label)})
+            EditorialChip(days and (1 shl i)!=0,{change(days xor (1 shl i))},{Text(label)})
         }
     }
 }
@@ -621,30 +624,31 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val valid=draft.days!=0&&targets.any { it.first==draft.target }&&(!numeric||(amount.toLongOrNull() ?: -1L) in 1L..maxAmount)&&
         (!scheduled||parseClock(start)!=null&&parseClock(end)!=null&&parseClock(start)!=parseClock(end))&&
         (extra.toIntOrNull() ?: -1) in 1..60&&(maximum.toIntOrNull() ?: -1) in 0..10&&(interval.toIntOrNull() ?: -1) in 0..1440&&!(draft.group&&kind==RuleKind.Pause)
-    AlertDialog(onDismissRequest=close,title={Text(if(original.id.isBlank()) "Nova regra" else "Editar regra")},
+    EditorialDialog(onDismissRequest=close,title={Text(if(original.id.isBlank()) "Nova regra" else "Editar regra")},
         text={Column(Modifier.heightIn(max=540.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
             ToggleRow("Limite coletivo por categoria",draft.group) {
                 draft=draft.copy(group=it,target=if(it) categories.firstOrNull().orEmpty() else s.catalog.firstOrNull { app->app.canControl }?.id.orEmpty())
             }
             Choice(if(draft.group) "Categoria" else "Aplicativo",draft.target,targets,{draft=draft.copy(target=it)})
+            if(targets.isEmpty()) InfoNote(if(draft.group) "Crie uma categoria na organização dos aplicativos." else "Nenhum app elegível para controle. Instale um app não essencial ou configure uma categoria. Funções essenciais permanecem protegidas.",true)
             Choice("Modalidade",draft.kind,kindNames.entries.filter { !draft.group||it.key!=RuleKind.Pause }.map { it.key.name to it.value },{draft=draft.copy(kind=it)})
-            if(numeric) OutlinedTextField(amount,{amount=it.filter(Char::isDigit).take(5)},label={Text(when(kind){RuleKind.Openings->"Quantidade";RuleKind.Pause->"Segundos";else->"Minutos"})},singleLine=true)
+            if(numeric) EditorialField(amount,{amount=it.filter(Char::isDigit).take(5)},label={Text(when(kind){RuleKind.Openings->"Quantidade";RuleKind.Pause->"Segundos";else->"Minutos"})},singleLine=true)
             if(scheduled) {
-                OutlinedTextField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
-                OutlinedTextField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
+                EditorialField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
+                EditorialField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
             }
             DaysEditor(draft.days){draft=draft.copy(days=it)}
             if(kind!=RuleKind.Pause) Choice("Nível",draft.level,levelNames.entries.map { it.key.name to it.value },{draft=draft.copy(level=it)})
             Choice("Perfil",draft.profile,listOf("" to "Independente")+s.profiles.map { it.id to it.name },{draft=draft.copy(profile=it)})
             if(draft.level==RestrictionLevel.Flexible.name&&kind!=RuleKind.Pause) {
-                OutlinedTextField(extra,{extra=it.filter(Char::isDigit).take(2)},label={Text("Minutos adicionais")},singleLine=true)
-                OutlinedTextField(maximum,{maximum=it.filter(Char::isDigit).take(2)},label={Text("Extensões por dia")},singleLine=true)
-                OutlinedTextField(interval,{interval=it.filter(Char::isDigit).take(4)},label={Text("Intervalo entre extensões (min)")},singleLine=true)
+                EditorialField(extra,{extra=it.filter(Char::isDigit).take(2)},label={Text("Minutos adicionais")},singleLine=true)
+                EditorialField(maximum,{maximum=it.filter(Char::isDigit).take(2)},label={Text("Extensões por dia")},singleLine=true)
+                EditorialField(interval,{interval=it.filter(Char::isDigit).take(4)},label={Text("Intervalo entre extensões (min)")},singleLine=true)
             }
             ToggleRow("Ativa",draft.enabled){draft=draft.copy(enabled=it)}
             Small("Contadores de uso estimados não aplicam bloqueio rigoroso. Horários, bloqueios permanentes e pausas exigem serviço consentido. Configurações de dias e exceções são locais.")
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir regra",color=MaterialTheme.colorScheme.error)}
-        }},confirmButton={TextButton(enabled=valid,onClick={
+        }},confirmButton={Button(enabled=valid,onClick={
             save(draft.copy(amount=if(numeric) amount.toLong() else 0,startMinute=parseClock(start) ?: 0,endMinute=parseClock(end) ?: 0,
                 extensionMinutes=extra.toInt(),maxExtensions=maximum.toInt(),extensionIntervalMinutes=interval.toInt()))
         }){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
@@ -654,44 +658,44 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var start by remember(original){mutableStateOf(clock(original.startMinute))}
     var end by remember(original){mutableStateOf(clock(original.endMinute))}
     val valid=draft.name.isNotBlank()&&draft.days!=0&&(!draft.scheduled||parseClock(start)!=null&&parseClock(end)!=null&&parseClock(start)!=parseClock(end))
-    AlertDialog(onDismissRequest=close,title={Text("Perfil de utilização")},text={
+    EditorialDialog(onDismissRequest=close,title={Text("Perfil de utilização")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
+            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
             ToggleRow("Agendamento",draft.scheduled){draft=draft.copy(scheduled=it)}
             if(draft.scheduled) {
                 DaysEditor(draft.days){draft=draft.copy(days=it)}
-                OutlinedTextField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
-                OutlinedTextField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
+                EditorialField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
+                EditorialField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
             }
             ToggleRow("Ativo",draft.enabled){draft=draft.copy(enabled=it)}
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir perfil")}
         }
-    },confirmButton={TextButton(enabled=valid,onClick={save(draft.copy(startMinute=parseClock(start)?:0,endMinute=parseClock(end)?:0))}){Text("Salvar")}},
+    },confirmButton={Button(enabled=valid,onClick={save(draft.copy(startMinute=parseClock(start)?:0,endMinute=parseClock(end)?:0))}){Text("Salvar")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 @Composable private fun GoalEditor(original:GoalRecord,categories:List<String>,close:()->Unit,save:(GoalRecord)->Unit,delete:(String)->Unit) {
     var draft by remember(original){mutableStateOf(original)}
     var minutes by remember(original){mutableStateOf(original.targetMinutes.toString())}
-    AlertDialog(onDismissRequest=close,title={Text("Meta pessoal")},text={
-        Column(verticalArrangement=Arrangement.spacedBy(10.dp)){
-            OutlinedTextField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
-            OutlinedTextField(minutes,{minutes=it.filter(Char::isDigit).take(4)},label={Text("Minutos por dia")},singleLine=true)
+    EditorialDialog(onDismissRequest=close,title={Text("Meta pessoal")},text={
+        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
+            EditorialField(minutes,{minutes=it.filter(Char::isDigit).take(4)},label={Text("Minutos por dia")},singleLine=true)
             Choice("Escopo",draft.category,listOf("" to "Uso observado total")+categories.map { it to it },{draft=draft.copy(category=it)})
             ToggleRow("Meta mínima (em vez de máxima)",draft.minimum){draft=draft.copy(minimum=it)}
             Small("Metas não bloqueiam aplicativos.")
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir meta")}
         }
-    },confirmButton={TextButton(enabled=draft.name.isNotBlank()&&(minutes.toIntOrNull() ?: -1) in 1..1440,onClick={save(draft.copy(targetMinutes=minutes.toInt()))}){Text("Salvar")}},
+    },confirmButton={Button(enabled=draft.name.isNotBlank()&&(minutes.toIntOrNull() ?: -1) in 1..1440,onClick={save(draft.copy(targetMinutes=minutes.toInt()))}){Text("Salvar")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 @Composable private fun PasswordDialog(restore:Boolean,close:()->Unit,submit:(String)->Unit) {
     var password by remember { mutableStateOf("") }
-    AlertDialog(onDismissRequest=close,title={Text(if(restore) "Restaurar configurações" else "Backup criptografado")},
-        text={Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
+    EditorialDialog(onDismissRequest=close,title={Text(if(restore) "Restaurar configurações" else "Backup criptografado")},
+        text={Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
             Small(if(restore) "A restauração substitui configurações e desativa regras/perfis até nova confirmação. Não altera seu histórico."
                 else "Backup de configurações com senha, sem histórico de uso. Guarde a senha; ela não pode ser recuperada.")
-            OutlinedTextField(password,{password=it.take(256)},label={Text("Senha (mín. 12 caracteres)")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
-        }},confirmButton={TextButton(enabled=password.length>=12,onClick={val p=password;password="";submit(p)}){Text("Selecionar arquivo")}},
+            EditorialField(password,{password=it.take(256)},label={Text("Senha (mín. 12 caracteres)")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
+        }},confirmButton={Button(enabled=password.length>=12,onClick={val p=password;password="";submit(p)}){Text("Selecionar arquivo")}},
         dismissButton={TextButton(onClick={password="";close()}){Text("Cancelar")}})
 }
 
@@ -726,26 +730,6 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 }
                 if(pause) TextButton(onClick=onSettings){Text("Ajustes do Re:Time")}
             }
-        }
-    }
-}
-@Composable private fun PageIcon(page:Page,color:Color) {
-    Canvas(Modifier.size(22.dp)) {
-        val u=size.width/24f
-        fun p(x:Float,y:Float)=Offset(x*u,y*u)
-        fun line(x:Float,y:Float,x2:Float,y2:Float)=drawLine(color,p(x,y),p(x2,y2),1.7f*u)
-        when(page) {
-            Page.Home->{
-                val path=Path().apply{moveTo(3*u,11*u);lineTo(12*u,3*u);lineTo(21*u,11*u);lineTo(21*u,21*u);lineTo(15*u,21*u);lineTo(15*u,14*u);lineTo(9*u,14*u);lineTo(9*u,21*u);lineTo(3*u,21*u);close()}
-                drawPath(path,color,style=Stroke(1.7f*u))
-            }
-            Page.Apps->for(x in listOf(4f,14f)) for(y in listOf(4f,14f)) drawRoundRect(color,p(x,y),Size(6*u,6*u),CornerRadius(1.4f*u),style=Stroke(1.7f*u))
-            Page.Control->{
-                val path=Path().apply{moveTo(12*u,3*u);lineTo(20*u,6*u);lineTo(20*u,12*u);quadraticBezierTo(20*u,18*u,12*u,22*u);quadraticBezierTo(4*u,18*u,4*u,12*u);lineTo(4*u,6*u);close()}
-                drawPath(path,color,style=Stroke(1.7f*u))
-            }
-            Page.Analysis->{line(5f,20f,5f,13f);line(12f,20f,12f,8f);line(19f,20f,19f,3f)}
-            Page.Settings->{drawCircle(color,8*u,p(12f,12f),style=Stroke(1.7f*u));drawCircle(color,3*u,p(12f,12f),style=Stroke(1.7f*u));line(12f,1f,12f,4f);line(12f,20f,12f,23f);line(1f,12f,4f,12f);line(20f,12f,23f,12f)}
         }
     }
 }

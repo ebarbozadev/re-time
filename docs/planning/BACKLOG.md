@@ -54,3 +54,6 @@ RT-001/002: primeiro build e wrapper; RT-004/005–007: provas críticas; RT-008
 | 033 | Não iniciado | Gates das versões anteriores e lojas |
 
 Nenhum grupo acima representa aceite integral. Não marcar tarefas finalizadas apenas por código ou build unitário.
+
+## Refinamento RT-003 (07/12/2026)
+Código atualizado a partir das quatro novas pranchas de referência. Conferir build Android/iOS, screenshot em resolução equivalente, fonte e pesos, densidade, cores, foco/teclado, estado vazio/sem permissão, contraste da barra do sistema, tema escuro e fontes ampliadas. Não confundir revisão de código e referência raster com comparação pixel a pixel do app executado.

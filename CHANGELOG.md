@@ -35,3 +35,8 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - Revisão 7f96772: a segunda tentativa do run 47744752625 passou (build, testes, APK). Primeira falha de resolução KSP permanece registrada.
 - Domínio revisado (blob 9e3dfbbc1147f500a535a453d4fb888344abc541): 17 verificações locais passaram, incluindo pausa condicionada à permissão.
 - Revisão 282d33f: workflows Android 47745299628 e iOS 47745299617 disparados; consultar logs/conclusão. Não substituem gates de hardware. 
+
+## 07/12/2026 — refinamento editorial RT-003 / RNF-007
+- Quatro novas pranchas do mantenedor convertidas em tokens, tipografia Inter licenciada, componentes, cartões métricos, gráfico, listas compactas, navegação, estado vazio Controle, subáreas funcionais e ajustes com ícones.
+- Campos com rótulos externos, diálogos próprios, confirmação preenchida, switches e seletores consistentes, barra de status/navegação com contraste por tema.
+- Sem mudanças em banco, monitoramento ou motor de regras; avisos de dados estimados e consentimentos preservados. Referência local não publicada. CI da revisão e comparação de screenshots em dispositivo ainda necessários para aceite visual.

@@ -28,6 +28,7 @@ kotlin {
             implementation(compose.foundation)
             implementation(compose.material3)
             implementation(compose.ui)
+            implementation(compose.components.resources)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -53,3 +54,7 @@ dependencies {
     add("kspIosSimulatorArm64", "androidx.room:room-compiler:2.8.4")
 }
 room { schemaDirectory("$projectDir/schemas") }
+
+compose.resources {
+    packageOfResClass = "com.ebarbozadev.retime.shared.resources"
+}

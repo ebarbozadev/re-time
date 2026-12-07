@@ -3,6 +3,10 @@ package com.ebarbozadev.retime
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
+import android.content.res.Configuration
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.SideEffect
+import androidx.core.view.WindowCompat
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -52,8 +56,20 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
         repo=ProductRepository(applicationContext)
-        setContent { ReTimeScreen(state.value,icons.value,actions()) }
+        setContent {
+            val theme=state.value.theme
+            val systemDark=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
+            val light=theme=="Light" || (theme=="System" && !systemDark)
+            SideEffect {
+                WindowCompat.getInsetsController(window,window.decorView).apply {
+                    isAppearanceLightStatusBars=light
+                    isAppearanceLightNavigationBars=light
+                }
+            }
+            ReTimeScreen(state.value,icons.value,actions())
+        }
     }
     override fun onResume() { super.onResume(); refresh() }
     override fun onDestroy() {
