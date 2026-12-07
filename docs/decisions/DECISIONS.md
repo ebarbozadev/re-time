@@ -1,0 +1,67 @@
+# Registro de decisões aprovadas — 06/12/2026
+
+Aprovação conceitual não comprova viabilidade de API. DEC-012 foi proposta e posteriormente aprovada. Novas decisões começam em DEC-062.
+
+- DEC-001: Suporte Android e iOS desde a concepção.
+- DEC-002: Testes iniciais no Samsung.
+- DEC-003: Quatro pilares: monitoramento, autocontrole, análise comportamental e produtividade.
+- DEC-004: Sem gamificação.
+- DEC-005: Integração com computadores futuramente.
+- DEC-006: Incorporar melhorias da pesquisa de concorrentes.
+- DEC-007: Categorias, classificações e regras independentes.
+- DEC-008: Cinco áreas principais.
+- DEC-009: Monitorar apps acessíveis com filtros/exclusões.
+- DEC-010: Limites individuais e coletivos opcionais.
+- DEC-011: Classificações personalizáveis.
+- DEC-012: Histórico consolidado indefinido com exclusão.
+- DEC-013: Tempo, aberturas, sessões, horários, períodos sem uso.
+- DEC-014: Armazenamento local e offline.
+- DEC-015: Cadastro/backup opcionais quando viáveis.
+- DEC-016: Notificações, desbloqueios e estados da tela conforme plataforma.
+- DEC-017: Onze modalidades de controle.
+- DEC-018: Três níveis de restrição.
+- DEC-019: Regras diferenciadas por dia da semana.
+- DEC-020: Comparações históricas e períodos personalizados.
+- DEC-021: Dashboard personalizável.
+- DEC-022: Análises comportamentais automáticas.
+- DEC-023: Linha do tempo.
+- DEC-024: Metas pessoais sem gamificação.
+- DEC-025: Reclassificação contextual manual de sessões.
+- DEC-026: Relatórios periódicos personalizáveis.
+- DEC-027: Notificações inteligentes configuráveis.
+- DEC-028: Recomendações sobre hábitos e limites.
+- DEC-029: Prevalência da restrição mais rigorosa aplicável.
+- DEC-030: Onboarding simplificado com etapas opcionais.
+- DEC-031: Telas de bloqueio por nível.
+- DEC-032: Extensões configuráveis e histórico de exceções.
+- DEC-033: Exclusões independentes de monitoramento, controle e produtividade.
+- DEC-034: Pausa de conscientização configurável.
+- DEC-035: Perfis manuais e agendados.
+- DEC-036: Renovação personalizável dos limites.
+- DEC-037: Central de integridade e sinalização de lacunas.
+- DEC-038: Recomendações só alteram regras com autorização.
+- DEC-039: Direção editorial suíça substitui alternativas anteriores.
+- DEC-040: Fundo #F8F9FA e superfície #FFFFFF.
+- DEC-041: Inter e números tabulares.
+- DEC-042: Destaque azul #3559DB e paleta sóbria.
+- DEC-043: Espaçamento múltiplos de 4 e 8.
+- DEC-044: Listas, divisores discretos, poucos cartões.
+- DEC-045: Gráficos simples, precisos, sem efeitos decorativos.
+- DEC-046: Cinco destinos de navegação.
+- DEC-047: Personalidade sóbria, tecnológica, organizada e tranquila.
+- DEC-048: Módulos, navegação e personalização da interface.
+- DEC-049: Nome em inglês ou trocadilho temático.
+- DEC-050: Primeira etapa para uso pessoal.
+- DEC-051: Publicação futura Google Play e App Store.
+- DEC-052: Arquitetura preparada para evolução comercial.
+- DEC-053: Referência visual enviada como principal.
+- DEC-054: Nome Re:Time.
+- DEC-055: Kotlin Multiplatform + Compose Multiplatform.
+- DEC-056: Arquitetura modular.
+- DEC-057: Banco local e modelo conceitual.
+- DEC-058: Inventário preliminar de telas.
+- DEC-059: Roadmap e escopo do MVP.
+- DEC-060: Estratégia de validação Android e iOS.
+- DEC-061: Estrutura de documentação de desenvolvimento.
+
+Consultar OPEN_QUESTIONS antes de fechar detalhes de implementação.

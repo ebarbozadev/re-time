@@ -1,0 +1,43 @@
+# Inventário preliminar de 39 telas
+
+- S01: Boas-vindas.
+- S02: Permissões.
+- S03: Importação.
+- S04: Objetivos iniciais.
+- S05: Início.
+- S06: Personalizar dashboard.
+- S07: Recomendações.
+- S08: Apps.
+- S09: Detalhe do app.
+- S10: Categorias.
+- S11: Classificações.
+- S12: Exclusões.
+- S13: Controle.
+- S14: Editor de regra.
+- S15: Agendamentos.
+- S16: Exceções.
+- S17: Perfis.
+- S18: Foco.
+- S19: Pausa.
+- S20: Aviso.
+- S21: Bloqueio.
+- S22: Extensão.
+- S23: Análises.
+- S24: Histórico.
+- S25: Comparação.
+- S26: Linha do tempo.
+- S27: Relatório.
+- S28: Mapa de calor.
+- S29: Metas.
+- S30: Criar meta.
+- S31: Detalhe de meta.
+- S32: Ajustes gerais.
+- S33: Aparência.
+- S34: Conta.
+- S35: Backup.
+- S36: Privacidade.
+- S37: Permissões.
+- S38: Integridade.
+- S39: Idioma e formatos.
+
+Fluxos MVP: S01–04 → S05 → S08 → S09; S09/S13 → S14/15 → confirmação; S20–22 conforme nível; S05 → S23/24; S32 → S37/38. S05: tempo principal, variação, gráfico horário, métricas e apps mais usados; S08: busca, filtros, tempo/limite; S09: categorias/classificações independentes e limites próprios/coletivos. Não apresentar controles inoperantes sem explicação; respeitar particularidades nativas, safe areas, teclado, contraste, acessibilidade e referência visual local.

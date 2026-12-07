@@ -1,0 +1,47 @@
+# Local settings and secrets
+.env
+.env.*
+!.env.example
+local.properties
+**/secrets.properties
+**/keystore.properties
+**/google-services.json
+**/GoogleService-Info.plist
+*.jks
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.p8
+# Generated
+.gradle/
+.kotlin/
+**/build/
+**/DerivedData/
+**/.idea/
+**/.vscode/
+*.iml
+**/xcuserdata/
+*.xcuserstate
+.DS_Store
+Thumbs.db
+*.apk
+*.aab
+*.ipa
+*.db
+*.db-*
+*.sqlite
+*.sqlite-*
+*.sqlite3
+*.sqlite3-*
+*.log
+*.hprof
+*.zip
+private/
+local/
+artifacts/
+docs/design/references/*
+!docs/design/references/README.md
+# Version Gradle wrapper scripts, jar, properties, and Room schemas.

@@ -1,0 +1,29 @@
+# Banco conceitual
+
+Room Multiplatform + SQLite e DataStore; sem servidor. IDs internos estáveis, UTC + zone ID e chaves de período, escopo por dispositivo. Não extrair dados restritos iOS.
+| Entidade | Escopo |
+|---|---|
+| devices | id, plataforma, fuso |
+| applications | id, device, identificador permitido, nome, categoria, classificação, exclusões |
+| categories | id, nome, ordem |
+| classifications | id, nome, ordem, cor opcional |
+| usage_events | fonte, timestamp, tipo, fingerprint, qualidade |
+| usage_sessions | app, início/fim, origem, qualidade, classificação/override |
+| daily_usage | device/app/período, duração, aberturas, cobertura |
+| device_daily_stats | duração interativa, desbloqueios, notificações, cobertura |
+| notification_events | app, timestamp, dedupKey, qualidade; sem conteúdo |
+| control_rules | escopo, tipo, limite, nível, versão, ativo |
+| rule_schedules | regra, dia, início/fim, recorrência |
+| rule_counters | regra/versão/período, consumo, qualidade |
+| rule_exceptions | regra, escopo, concessão/expiração, duração, justificativa opcional |
+| restriction_events | regra, app, timestamp, resultado, motivo |
+| profiles | id, nome, agenda, ativo |
+| profile_rules | perfil/regra |
+| goals | métrica, escopo, período, alvo/direção |
+| insights | tipo, período, evidência, qualidade |
+| recommendations | insight, alteração sugerida, estado, confirmação |
+| dashboard_widgets | tipo, posição, preferências |
+| monitoring_gaps | capacidade, intervalo, motivo, resolução |
+| settings | preferências tipadas |
+
+Ingestão idempotente, cursor com sobreposição, gravação atômica, índices por device/app/tempo e regra/período. Sessão cruzando dia reparte duração sem nova abertura. Não somar simultaneidade como tempo físico. Exclusão coerente de brutos e derivados, não reimportar dados excluídos sem política. Histórico consolidado indefinido aprovado; retenção bruta de 90 dias apenas proposta (P-06). Backup futuro somente dados permitidos, consentidos, schema versionado, criptografia e restore validados. Não ativar descarte automático antes de aprovação.

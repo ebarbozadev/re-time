@@ -1,29 +1,26 @@
 # Re:Time
 
-Aplicativo de monitoramento do tempo digital, autocontrole, análise comportamental e produtividade.
+Aplicativo de monitoramento, autocontrole, análise comportamental e produtividade. Samsung primeiro; Android e iOS desde a concepção, lojas futuramente.
 
-**Estado:** planejamento v1.0 aprovado; implementação V0.1 ainda não iniciada. Android (Samsung) é o primeiro alvo de testes; iOS é alvo arquitetural desde o início. Publicação nas lojas é futura, condicionada à viabilidade, políticas e autorizações. Não há APK, projeto Gradle/Xcode ou build validado ainda.
+**Estado: V0.1 iniciada, scaffold não compilado.** Há código inicial Android/KMP, interface básica que indica ausência de coleta e checagem de permissão de uso. Não há APK verificado, Gradle Wrapper completo, persistência Room, bloqueio, monitoramento de tempo ou host Xcode pronto. Os documentos são consolidações operacionais do pacote integral ReTime_Especificacao_v1.0.zip.
 
 ## Comece aqui
+- [AGENTS](AGENTS.md), [governança](GOVERNANCE.md), [segurança](SECURITY.md), [contribuição](CONTRIBUTING.md).
+- [Visão](docs/requirements/PRODUCT_VISION.md), [requisitos](docs/requirements/REQUIREMENTS.md), [decisões](docs/decisions/DECISIONS.md), [pendências](docs/decisions/OPEN_QUESTIONS.md).
+- [Arquitetura](docs/architecture/ARCHITECTURE.md), [capacidades](docs/architecture/PLATFORM_CAPABILITIES.md), [banco](docs/architecture/DATABASE.md), [motor](docs/architecture/RULE_ENGINE.md), [fontes](docs/architecture/SOURCES.md).
+- [Design](docs/design/DESIGN_SYSTEM.md), [telas](docs/design/SCREENS.md), [referência local](docs/design/references/README.md).
+- [Privacidade](docs/privacy/PRIVACY.md), [testes](docs/testing/TESTING.md), [roadmap](docs/planning/ROADMAP.md), [backlog](docs/planning/BACKLOG.md), [bootstrap](docs/planning/BOOTSTRAP.md), [changelog](CHANGELOG.md).
 
-1. [AGENTS.md](AGENTS.md): regras para agentes de programação.
-2. [Governança](GOVERNANCE.md), [segurança](SECURITY.md) e [contribuição](CONTRIBUTING.md).
-3. [Visão](docs/requirements/PRODUCT_VISION.md), [requisitos](docs/requirements/REQUIREMENTS.md), [decisões](docs/decisions/DECISIONS.md) e [pendências](docs/decisions/OPEN_QUESTIONS.md).
-4. [Arquitetura](docs/architecture/ARCHITECTURE.md), [capacidades](docs/architecture/PLATFORM_CAPABILITIES.md), [banco](docs/architecture/DATABASE.md) e [motor de regras](docs/architecture/RULE_ENGINE.md).
-5. [Design system](docs/design/DESIGN_SYSTEM.md), [telas](docs/design/SCREENS.md) e [referência visual local](docs/design/references/README.md).
-6. [Privacidade](docs/privacy/PRIVACY.md), [testes](docs/testing/TESTING.md) e [fontes](docs/architecture/SOURCES.md).
-7. [Roadmap](docs/planning/ROADMAP.md), [backlog](docs/planning/BACKLOG.md), [bootstrap V0.1](docs/planning/BOOTSTRAP.md) e [CHANGELOG](CHANGELOG.md).
-
-## Desenvolvimento local
+## Desenvolvimento Windows
+Instale Android Studio, SDK Android 36 e JDK 17 (ou JDK compatível com AGP). Use Gradle 8.13 oficial para gerar o wrapper inicial; ainda não está incluído. Em PowerShell:
 
 ```powershell
 git clone https://github.com/ebarbozadev/re-time.git
 cd re-time
 git switch -c feat/v0.1-foundation
+gradle wrapper --gradle-version 8.13 --distribution-type bin
+.\gradlew.bat :androidApp:assembleDebug
+.\gradlew.bat :shared:testDebugUnitTest
 ```
 
-Abra esta pasta no Codex ou editor e use o prompt de `docs/planning/BOOTSTRAP.md`. A primeira tarefa é gerar o scaffold executável e verificar o build Android. O iOS exige macOS/Xcode para compilação/assinatura; não declarar validação sem evidência. A primeira versão pessoal utilizável está planejada para V0.3.
-
-## Dados e direitos
-
-Repositório público não significa licença de código aberto. Não foi escolhida uma licença. Não publicar chaves, dados reais, dumps, logs, backups, APKs ou imagens de referência sem autorização. O nome Re:Time foi aprovado para o projeto, não verificado comercialmente. Ver GOVERNANCE.md.
+Se Gradle não estiver instalado, baixe a distribuição oficial em https://gradle.org/releases/ e use seu bin/gradle.bat; valide checksum oficial. Abra o projeto no Android Studio, sincronize, configure o SDK local sem versionar local.properties, conecte o Samsung com depuração USB autorizada e execute androidApp depois de build bem-sucedido. Ou abra Codex nesta pasta e siga BOOTSTRAP.md. Não instalar APK que não foi gerado/verificado. iOS necessita macOS/Xcode. Sem licença aberta definida; não publicar dados reais, segredos ou referência visual sem revisão.
