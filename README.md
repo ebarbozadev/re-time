@@ -18,10 +18,9 @@ Instale Android Studio, SDK Android 36, Build Tools 35.0.0 e JDK 17. Configure J
 ```powershell
 git clone https://github.com/ebarbozadev/re-time.git
 cd re-time
-git switch feat/rt-001-002-build
 .\scripts\verify-android.ps1
 ```
 
-Se a branch já estiver incorporada a main, use main. O script verifica o SHA-256 do JAR, executa o wrapper, compila o Android e roda os testes de unidade. Em caso de sucesso, o APK fica em androidApp/build/outputs/apk/debug/androidApp-debug.apk. Para instalação, use Android Studio e depuração USB autorizada no Samsung. iOS exige macOS/Xcode; host e extensões ainda pendentes.
+O fluxo aprovado é de commits diretos em main. O script verifica o SHA-256 do JAR, executa o wrapper, compila o Android e roda os testes de unidade. Em caso de sucesso, o APK fica em androidApp/build/outputs/apk/debug/androidApp-debug.apk. Para instalação, use Android Studio e depuração USB autorizada no Samsung. iOS exige macOS/Xcode; host e extensões ainda pendentes.
 
 [Registro de execução e impedimentos](docs/testing/RT-001-002_BUILD_EVIDENCE.md). Não declare sucesso antes dos testes. Sem licença aberta do aplicativo; wrapper Gradle tem licença upstream própria. Não publicar dados reais, segredos ou referência visual sem revisão.

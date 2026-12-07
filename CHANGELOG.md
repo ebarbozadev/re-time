@@ -10,3 +10,7 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - Wrapper oficial Gradle 8.13, checksum da distribuição e licença upstream.
 - Configuração Android Compose revisada, quatro testes de estado de autorização, script Windows para build/testes.
 - Evidência: docs/testing/RT-001-002_BUILD_EVIDENCE.md. SDK/Gradle e DNS indisponíveis no ambiente; nenhum build, APK ou teste executado com sucesso ainda. Sem avanço para V0.2.
+
+## Governança — fluxo direto em main
+- PR #1 incorporado a main por autorização explícita do mantenedor, com build/testes ainda pendentes.
+- Commits futuros diretamente em main, sem branches/PRs por padrão. Gates, evidências, segurança e proibição de force-push permanecem.
