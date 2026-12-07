@@ -92,7 +92,7 @@ abstract class ReTimeDao {
     open suspend fun replaceSnapshot(day: DayRecord, apps: List<AppDayRecord>, slices: List<SessionRecord>) {
         val cutoff = meta("deleteBefore")?.toLongOrNull() ?: Long.MIN_VALUE
         if (day.from < cutoff || day.until <= cutoff || (day.observedMillis == null && day.unlocks == null)) return
-        val previous = day(day.key)
+        val previous = this.day(day.key)
         if (previous != null && (previous.until >= previous.dayEnd || previous.until >= day.until)) return
         // Preserve manual session labels when the same slice survives a refresh.
         val labels = if (previous == null) emptyMap() else sessions(listOf(day.key)).associateBy { Triple(it.appId,it.start,it.end) }

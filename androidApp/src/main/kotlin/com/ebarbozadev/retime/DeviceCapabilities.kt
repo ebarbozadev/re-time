@@ -2,12 +2,10 @@ package com.ebarbozadev.retime
 
 import android.app.AppOpsManager
 import android.app.NotificationManager
-import android.app.role.RoleManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
-import android.os.Build
 import android.os.Process
 import android.provider.Settings
 import android.telecom.TelecomManager
@@ -35,7 +33,7 @@ internal object DeviceCapabilities {
         val manager = context.getSystemService(AccessibilityManager::class.java)
         manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any {
             it.resolveInfo.serviceInfo.packageName == context.packageName &&
-                it.resolveInfo.serviceInfo.name == context.packageName + ".ReTimeInterventionService"
+                it.resolveInfo.serviceInfo.name == ReTimeInterventionService::class.java.name
         }
     }.getOrDefault(false)
 

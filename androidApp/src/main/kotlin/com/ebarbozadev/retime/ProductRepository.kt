@@ -1,0 +1,53 @@
+package com.ebarbozadev.retime
+
+import android.content.Context
+import com.ebarbozadev.retime.shared.*
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import androidx.compose.ui.graphics.ImageBitmap
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+import java.util.Locale
+
+internal class ProductRepository(private val context: Context) {
+    val dao get() = AndroidDatabase.dao(context)
+
+    suspend fun load(importUsage: Boolean): Pair<ProductState,Map<String,ImageBitmap>> = withContext(Dispatchers.IO) {
+        val now = ZonedDateTime.now()
+        val access = DeviceCapabilities.access(context)
+        var error: String? = null
+        if (importUsage && access == UsageAccess.Authorized) {
+            try { AndroidUsageImporter(context,dao).import(now) }
+            catch (e: kotlinx.coroutines.CancellationException) { throw e }
+            catch (_: Exception) { error = "A consulta de uso falhou. O histórico salvo continua identificado como estimado." }
+        }
+        val days = dao.days(90)
+        val keys = days.map { it.key }
+        val appRows = if(keys.isEmpty()) emptyList() else dao.appDays(keys)
+        val sessions = if(keys.isEmpty()) emptyList() else dao.sessions(keys)
+        val start = now.toLocalDate().atStartOfDay(now.zone)
+        val week = start.minusDays((now.dayOfWeek.value-1).toLong())
+        val catalog = DeviceCapabilities.catalog(context)
+        val notifications = dao.notifications(start.minusDays(89).toInstant().toEpochMilli())
+        val interventions = dao.interventions()
+        val formatter = DateTimeFormatter.ofPattern("dd/MM HH:mm",Locale.forLanguageTag("pt-BR"))
+        val timestamps = (sessions.flatMap { listOf(it.start,it.end) } + interventions.map { it.at }).distinct()
+        val state = ProductState(
+            access=DeviceCapabilities.access(context),
+            notificationsAllowed=DeviceCapabilities.notificationAllowed(context),
+            listenerConnected=ReTimeNotificationListener.connected,
+            interventionReady=DeviceCapabilities.interventionEnabled(context) && ReTimeInterventionService.connected,
+            error=error, date=now.toLocalDate().toString(),
+            dateLabel=now.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMM",Locale.forLanguageTag("pt-BR"))).replaceFirstChar { it.uppercase() },
+            zone=now.zone.id,now=now.toInstant().toEpochMilli(),weekday=now.dayOfWeek.value-1,
+            minute=now.hour*60+now.minute,currentDayStart=start.toInstant().toEpochMilli(),weekStart=week.toInstant().toEpochMilli(),
+            catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=dao.settings(),rules=dao.rules(),
+            profiles=dao.profiles(),goals=dao.goals(),notifications=notifications,
+            extensions=dao.extensions(start.minusDays(1).toInstant().toEpochMilli()),interventions=interventions,
+            timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },
+            theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true"
+        )
+        state to DeviceCapabilities.icons(context,(catalog.map { it.id } + appRows.filter { it.dayKey==state.today?.key }.map { it.appId }).toSet())
+    }
+}
