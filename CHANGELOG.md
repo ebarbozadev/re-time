@@ -19,3 +19,14 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - Cinco destinos, dashboard, gráfico por hora, listagem pesquisável com ícones acessíveis, detalhe de app, análises do dia e ajustes; layout orientado pela imagem aprovada. Controles ainda não implementados identificados explicitamente.
 - Consulta UsageEvents em segundo plano com permissão, relatório somente em memória, estimativa parcial por app e união temporal para evitar dupla contagem. Desbloqueios são eventos KEYGUARD_HIDDEN; notificações indisponíveis.
 - Seis verificações do núcleo puro Kotlin executadas via kotlinc/JVM; código do núcleo conferido pelo hash Git. Não houve build Gradle, teste Compose ou execução Android da nova revisão nesta sessão. Mantenedor relata que a revisão anterior abriu no emulador. Gate V0.1 continua aberto.
+
+## 07/12/2026 — revisão integrada de desenvolvimento (metas V0.2–V0.8; gates abertos)
+- Domínio KMP: sessões, união temporal, regras, agendas, precedência, exceções, comparações e sugestões locais; 16 casos independentes passaram na primeira revisão.
+- Room KMP/SQLite: snapshots idempotentes, sessões, notificações sem conteúdo, regras, perfis, metas e preferências; exclusão local com marco contra reimportação. Schema v1, migrações futuras ainda não exercitadas.
+- Android: dashboard, detalhes, pesquisa e filtros, organização, editor de regras, perfis, análise por período, distribuição por classificação, mapa horário, linha do tempo, metas e recomendações. Personalização de seções, tema e estados sem dados.
+- Intervenções experimentais com consentimento separado, somente apps elegíveis, pausa, redirecionamento voluntário, registro e saída segura. Limites calculados por eventos estimados ainda não bloqueiam rigidamente; avisos e agendas sujeitos a validação.
+- V0.6: CI, testes unitários, atualização periódica opcional, proteção de funções essenciais, datas civis/fuso, checagens de autorização e tratamento de falhas; medições em hardware pendentes.
+- iOS: host SwiftUI, autorização individual, seleção de apps, limite diário coletivo experimental, monitor, report isolado e shields; geração XcodeGen. Não afirmar execução de Screen Time sem iPhone real.
+- V0.8: exportação CSV, backup e restauração de configurações criptografadas, rascunho de privacidade e checklist de beta. Conta, sincronização, histórico em backup, assinatura, entitlements e lojas pendentes.
+- CI: build Android + testes e APK verificado em bec39fe, run 47744191817. Revisão posterior encontrou falha de resolução de KSP, reexecução solicitada; o estado do CI atual deve ser consultado antes de liberar. Sem tag/release V0.2–V0.8.
+- Referência visual aprovada revisada; sem screenshot da revisão integrada, fonte do sistema provisória e personalização visual adicional pendente. [Evidências](docs/testing/V02-V08_EVIDENCE.md).

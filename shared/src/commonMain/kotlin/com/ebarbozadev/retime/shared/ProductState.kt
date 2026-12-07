@@ -1,5 +1,10 @@
 package com.ebarbozadev.retime.shared
 
+val dashboardSections = linkedMapOf(
+    "chart" to "Gráfico por horário", "metrics" to "Desbloqueios e notificações",
+    "apps" to "Apps mais usados", "goals" to "Metas", "insights" to "Padrões e recomendações"
+)
+
 data class CatalogApp(val id: String, val name: String, val canControl: Boolean = false)
 data class ProductState(
     val access: UsageAccess = UsageAccess.Unknown,
@@ -15,7 +20,8 @@ data class ProductState(
     val notifications: List<NotificationRecord> = emptyList(), val extensions: List<ExtensionRecord> = emptyList(),
     val interventions: List<InterventionRecord> = emptyList(),
     val timeLabels: Map<Long,String> = emptyMap(), val theme: String = "System", val interventionConsent: Boolean = false,
-    val backgroundMonitoring: Boolean = false
+    val backgroundMonitoring: Boolean = false,
+    val hiddenDashboardSections: Set<String> = emptySet()
 ) {
     val today get() = days.firstOrNull { it.date == date && it.zone == zone }
     val todayApps get() = apps.filter { it.dayKey == today?.key }

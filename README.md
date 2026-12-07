@@ -2,7 +2,7 @@
 
 Aplicativo de monitoramento, autocontrole, análise comportamental e produtividade. Samsung primeiro; Android e iOS desde a concepção, lojas futuramente.
 
-**Estado: V0.1 em desenvolvimento.** O mantenedor relatou execução da primeira tela no emulador; a nova revisão introduz a interface de cinco destinos, busca e detalhes de apps e prova de conceito de observação de uso via eventos reais do Android. A nova revisão ainda não foi compilada no ambiente desta sessão. Não há APK verificado desta revisão, persistência Room, motor de bloqueio, monitoramento contínuo ou host Xcode pronto. Os documentos são consolidações operacionais do pacote integral ReTime_Especificacao_v1.0.zip.
+**Estado: revisão de desenvolvimento integrada das metas V0.2–V0.8; não é release concluído.** Android tem interface de cinco áreas, observação de uso, Room/SQLite, notificações, categorias, regras, perfis, metas, análises, recomendações, intervenções experimentais e backup local de configurações. iOS tem host SwiftUI e quatro extensões Screen Time em desenvolvimento. Build Android e testes unitários passaram na revisão `bec39fe` ([CI](https://github.com/ebarbozadev/re-time/actions/runs/47744191817)); consulte o CI da revisão atual. Hardware, cobertura dos dados, bloqueios, iOS e distribuição ainda têm gates abertos. Os documentos originais e decisões DEC-001–061 continuam vigentes.
 
 ## Comece aqui
 - [AGENTS](AGENTS.md), [governança](GOVERNANCE.md), [segurança](SECURITY.md), [contribuição](CONTRIBUTING.md).
@@ -21,10 +21,18 @@ cd re-time
 .\scripts\verify-android.ps1
 ```
 
-O fluxo aprovado é de commits diretos em main. O script verifica o SHA-256 do JAR, executa o wrapper, compila o Android e roda os testes de unidade. Em caso de sucesso, o APK fica em androidApp/build/outputs/apk/debug/androidApp-debug.apk. Para instalação, use Android Studio e depuração USB autorizada no Samsung. iOS exige macOS/Xcode; host e extensões ainda pendentes.
+O fluxo aprovado é de commits diretos em main. O script verifica o SHA-256 do JAR, executa o wrapper, compila o Android e roda os testes de unidade. Em caso de sucesso, o APK fica em androidApp/build/outputs/apk/debug/androidApp-debug.apk. Para instalação, use Android Studio e depuração USB autorizada no Samsung. iOS exige macOS/Xcode, geração do projeto XcodeGen, configuração da Apple Developer Team e entitlements; veja [instruções iOS](iosApp/README.md).
 
 [Registro de execução e impedimentos](docs/testing/RT-001-002_BUILD_EVIDENCE.md). Não declare sucesso antes dos testes. Sem licença aberta do aplicativo; wrapper Gradle tem licença upstream própria. Não publicar dados reais, segredos ou referência visual sem revisão.
 
-### Testar a revisão visual e a POC Android
+### Testar a revisão integrada Android
 
-Atualize a main, sincronize/recompile o projeto no Android Studio e execute androidApp. Abra outros apps do emulador durante algum tempo; retorne ao Re:Time, conceda acesso ao uso e toque Atualizar. O gráfico e os aplicativos dependem dos eventos reais disponibilizados pelo sistema. Duração observada é uma estimativa parcial, não tempo de tela certificado. Sem eventos suficientes, a interface mostra — em vez de inventar valores. A aba Controle ainda não aplica regras. Veja [evidência e roteiro da POC](docs/testing/RT-003-005_USAGE_POC.md).
+1. Atualize `main`, sincronize o Gradle e execute `androidApp`.
+2. Navegue pelas cinco áreas sem permissões. Nenhuma duração deve ser inventada.
+3. Autorize o acesso ao uso, use outros aplicativos e retorne ao Re:Time. Toque Atualizar.
+4. Em Apps, selecione um app, configure categoria/classificação/exclusões. Em Controle, configure limites e perfis voluntários. Contadores estimados não disparam bloqueios rígidos.
+5. Em Ajustes, autorize separadamente notificações, atualização periódica opcional e intervenções voluntárias. Teste bloqueio por horário apenas em aplicativo não essencial. Assegure que é possível cancelar/revogar.
+6. Consulte Análises, metas, recomendações e exportação. Teste persistência, exclusão, backup/restauração com dados sintéticos.
+7. Siga o [roteiro de evidências e lacunas](docs/testing/V02-V08_EVIDENCE.md) e [preparação comercial](docs/planning/COMMERCIAL_READINESS.md).
+
+A importação usa eventos disponibilizados pelo sistema; tempo observado não equivale a tempo de tela certificado. O histórico armazenado não é enviado para servidor; exportação CSV é voluntária e contém dados sensíveis. Backup criptografado é apenas de configurações. Não publique dados, chaves ou backups reais no repositório.

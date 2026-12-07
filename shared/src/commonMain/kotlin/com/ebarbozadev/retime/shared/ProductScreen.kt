@@ -121,13 +121,16 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     Small(s.dateLabel)
                                     BigMetric(elapsed(s.today?.observedMillis),"Uso observado de aplicativos")
                                     UsagePermission(s,actions)
-                                    DayChart(s.today)
+                                    if("chart" !in s.hiddenDashboardSections) DayChart(s.today)
+                                    if("metrics" !in s.hiddenDashboardSections) {
                                     val n=s.notifications.count { it.at>=s.currentDayStart && it.at<=s.now }
                                     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                         MetricBox("Desbloqueios",s.today?.unlocks?.toString() ?: "—",Modifier.weight(1f))
                                         MetricBox("Notificações",if(n>0 || s.listenerConnected && s.notificationsAllowed) n.toString() else "—",Modifier.weight(1f))
                                     }
                                     Small("Contagens observadas; notificações não incluem o período anterior à conexão do serviço.")
+                                    }
+                                    if("apps" !in s.hiddenDashboardSections) {
                                     Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                         Section("Apps mais usados")
                                         TextButton(onClick={page=Page.Apps}) { Text("Ver todos") }
@@ -136,8 +139,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     s.todayApps.sortedByDescending { it.millis }.take(5).forEach { row ->
                                         UsageRow(s,row.appId,row.millis,icons[row.appId],onClick={page=Page.Apps;selected=row.appId})
                                     }
-                                    GoalsSection(s,actions,{goalDraft=it})
-                                    Insights(s,{ruleDraft=it})
+                                    }
+                                    if("goals" !in s.hiddenDashboardSections) GoalsSection(s,actions,{goalDraft=it})
+                                    if("insights" !in s.hiddenDashboardSections) Insights(s,{ruleDraft=it})
+                                    TextButton(onClick={page=Page.Settings}) { Text("Personalizar painel") }
                                 }
                                 Page.Apps -> {
                                     OutlinedTextField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Buscar aplicativo")},shape=Shape)
@@ -155,7 +160,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     visible.forEach { item -> UsageRow(s,item.id,used[item.id]?.millis,icons[item.id],onClick={selected=item.id}) }
                                 }
                                 Page.Control -> {
-                                    if(!s.interventionConsent || !s.interventionReady) Panel("Intervenções não conectadas","Configure o consentimento e o serviço de acessibilidade em Ajustes. Regras podem ser salvas; não significam bloqueios aplicados.")
+                                    if(!s.interventionConsent || !s.interventionReady) {
+                                        Panel("Intervenções não conectadas","As regras podem ser salvas; isso não significa que o Android esteja aplicando bloqueios.")
+                                        OutlinedButton(onClick={if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent"},shape=Shape) { Text("Configurar intervenções") }
+                                    }
                                     else Panel("Intervenções experimentais","Horários, bloqueio permanente e pausa podem redirecionar apps elegíveis. Contadores estimados não disparam bloqueios rígidos.")
                                     Section("Regras")
                                     if(s.rules.isEmpty()) Small("Nenhuma regra configurada. Crie limites individuais ou coletivos.")
@@ -203,11 +211,15 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Autorizado, aguardando conexão" else "Não autorizado",actions.notificationSettings)
                                     ToggleRow("Consentir intervenções",s.interventionConsent) { if(it) confirm="consent" else actions.setInterventionConsent(false) }
                                     Small("O serviço usa somente o identificador do app ativo. Não lê texto, tela ou mensagens. Você pode revogar o acesso a qualquer momento.")
-                                    SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado",actions.accessibilitySettings)
+                                    SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado") { if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent" }
                                     if(!s.interventionConsent) Small("O aplicativo não age sobre outros apps sem consentimento interno.")
                                     Section("Aparência")
                                     Choice("Tema",s.theme,listOf("System" to "Automático","Light" to "Claro","Dark" to "Escuro"),actions.setTheme)
                                     Small("Tokens claros aprovados; tema escuro provisório e fonte do sistema até validação visual.")
+                                    Section("Personalizar painel")
+                                    dashboardSections.forEach { (key,label) ->
+                                        ToggleRow(label,key !in s.hiddenDashboardSections) { actions.setDashboardSection(key,it) }
+                                    }
                                     Section("Dados e privacidade")
                                     SettingAction("Exportar histórico CSV","Arquivo local, contém nomes e uso de apps") { confirm="export" }
                                     SettingAction("Backup criptografado","Somente configurações, sem histórico ou conta") { passwordMode="backup" }
@@ -255,12 +267,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         if(confirm.isNotEmpty()) {
             val title=when(confirm) { "consent"->"Permitir intervenção voluntária?";"export"->"Exportar dados de uso?";else->"Excluir histórico?" }
             val body=when(confirm) {
-                "consent"->"O Re:Time observa a mudança de aplicativo pelo serviço de acessibilidade, sem ler o conteúdo da tela. Pode redirecionar apps elegíveis conforme regras escolhidas. Ajustes, emergência e desinstalação permanecem disponíveis. O consentimento pode ser revogado aqui e no Android."
+                "consent"->"O Re:Time observa a mudança de aplicativo pelo serviço de acessibilidade, sem ler o conteúdo da tela. Pode redirecionar apps elegíveis conforme regras escolhidas e registrar o identificador do aplicativo e o horário da intervenção somente no dispositivo. Esses dados não são enviados pelo Re:Time a terceiros. Ajustes, emergência e desinstalação permanecem disponíveis. O consentimento pode ser revogado aqui e no Android."
                 "export"->"O CSV contém nomes dos aplicativos e durações observadas. Escolha um destino seguro. A exportação não é criptografada."
                 else->"Esta ação exclui observações, sessões, notificações e eventos de intervenção salvos. Não apaga dados nativos do Android. Não reimportaremos períodos anteriores à exclusão."
             }
             AlertDialog(onDismissRequest={confirm=""},title={Text(title)},text={Text(body)},
-                confirmButton={TextButton(onClick={when(confirm){"consent"->actions.setInterventionConsent(true);"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
+                confirmButton={TextButton(onClick={when(confirm){"consent"->{actions.setInterventionConsent(true);actions.accessibilitySettings()};"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
                 dismissButton={TextButton(onClick={confirm=""}){Text("Cancelar")}})
         }
         if(passwordMode.isNotEmpty()) PasswordDialog(passwordMode=="restore",{passwordMode=""},{password->
@@ -545,6 +557,16 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
 }
 @Composable private fun Insights(s: ProductState,edit:(RuleRecord)->Unit) {
+    Section("Padrões observados")
+    val day=s.today
+    val peak=day?.hours()?.mapIndexedNotNull { index,value -> value?.let { index to it } }?.maxByOrNull { it.second }
+    if(day!=null && peak!=null) {
+        val hour=day.hourLabels.split("|").getOrNull(peak.first) ?: "—"
+        Panel("Maior uso observado hoje",hour+" · "+elapsed(peak.second)+" de atividades observadas nesta faixa. Não é uma previsão de comportamento.")
+    }
+    val opened=s.todayApps.filter { (it.openings ?: 0)>0 }.maxByOrNull { it.openings ?: 0 }
+    if(opened!=null) Small("Maior número de aberturas observadas: "+s.appName(opened.appId)+" · "+opened.openings)
+    if(peak==null&&opened==null) Small("Aguardando eventos reais para identificar padrões.")
     Section("Recomendações")
     val prior=s.currentZoneDays.filter { it.date!=s.date&&it.from==it.dayStart&&it.until>=it.dayEnd }.take(7)
     var count=0

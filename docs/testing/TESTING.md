@@ -27,3 +27,6 @@ Unidade KMP determinística; integração Room/migrações/ingestão; UI acessí
 - T23: Backup/restore futuro.
 
 V0.1: build/testes e POC críticas, riscos. V0.3: MVP Samsung, T01–14/T18/T21 aplicáveis, sem falha crítica. V0.6: teste prolongado, orçamento de bateria e recuperação. V0.7: iPhone real e matriz atualizada. V1.0: gates de loja. Nenhum teste de hardware validado ainda.
+
+## Evidência de execução
+Consulte [V02-V08_EVIDENCE](V02-V08_EVIDENCE.md) para teste local, CI, matriz de validação e lacunas. Build e unitários não substituem teste Samsung, iPhone, integração Room, acessibilidade, backup, políticas e bateria. O código das fases posteriores foi antecipado pelo pedido do mantenedor sem aprovação artificial dos gates.

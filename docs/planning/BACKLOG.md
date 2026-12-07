@@ -1,6 +1,6 @@
 # Backlog
 
-RT-001 e RT-002 em andamento: wrapper oficial fixado e recuperado, configuração de build revisada, testes de estado e script Windows preparados. Build/testes pendentes por ausência de SDK/Gradle e DNS no ambiente de execução. RT-003/004/005 em andamento: UI navegável, modelos e POC de leitura Android; seis verificações puras Kotlin passaram, build da nova revisão e validação em dispositivo pendentes. O mantenedor relata que a revisão anterior abriu no emulador. Consulte [evidência POC](../testing/RT-003-005_USAGE_POC.md). Consulte [evidência RT-001/002](../testing/RT-001-002_BUILD_EVIDENCE.md). Não confundir publicação de arquivos com aceite.
+Revisão 07/12/2026: código de desenvolvimento das metas V0.2–V0.8 implementado em paralelo sob solicitação do mantenedor. Isso não encerra os gates da V0.1 nem libera versões. Build Android/testes/ existência do APK confirmados em bec39fe; CI da revisão atual deve ser conferido. Hardware e dados reais pendentes. Para evidências, escopo exato e lacunas consulte [V02-V08_EVIDENCE](../testing/V02-V08_EVIDENCE.md).
 
 - RT-001: V0.1 scaffold KMP/Compose, Gradle, build Android/iOS.
 - RT-002: V0.1 source sets, testes, CI.
@@ -37,3 +37,20 @@ RT-001 e RT-002 em andamento: wrapper oficial fixado e recuperado, configuraçã
 - RT-033: V1.0 testes e publicação.
 
 RT-001/002: primeiro build e wrapper; RT-004/005–007: provas críticas; RT-008: persistência mínima. Consulte pacote original para vínculos RF/DEC e aceite detalhado.
+
+## Estado de execução por grupo
+| RT | Estado de código | Aceite pendente |
+|---|---|---|
+| 001–002 | Gradle/CI Android, testes KMP, host iOS preparado | Build da revisão atual e build iOS sem assinatura |
+| 003–005 | Tokens, cinco áreas, domínio e leitura de uso | Comparação visual em dispositivo, cobertura Samsung |
+| 006–008 | POC voluntária Android/iOS, Room v1 | Intervenção, iPhone, integração Room/migração |
+| 009–014 | Importação, sessões, catálogo, categorias, histórico e permissões | Cobertura, background, exclusões/retensão e UX |
+| 015–020 | Editor e motor, agendas e exceções; bloqueio experimental | Limites temporais confiáveis, extensão completa, teste Samsung |
+| 021–023 | Notificações observadas, produtividade, gráficos, metas e CSV | Comparações de qualidade, sessões e relatórios avançados |
+| 024–026 | Perfis, pausa, padrões e recomendação local | Cenários de intervenção e regras avançadas |
+| 027–028 | Guardas, tema, background, segurança e CI | Bateria, latência, acessibilidade real, PT/EN |
+| 029–030 | Host/4 extensões e integração KMP | Xcode, permissões, iPhone e parity |
+| 031–032 | CSV e backup de configurações, preparação documental | Conta/provedor, backup histórico, marca, formulários, distribuição |
+| 033 | Não iniciado | Gates das versões anteriores e lojas |
+
+Nenhum grupo acima representa aceite integral. Não marcar tarefas finalizadas apenas por código ou build unitário.

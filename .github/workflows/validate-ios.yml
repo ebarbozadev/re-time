@@ -1,0 +1,64 @@
+name: Validate iOS (unsigned simulator)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'iosApp/**'
+      - 'shared/**'
+      - 'gradle/**'
+      - 'build.gradle.kts'
+      - 'settings.gradle.kts'
+      - '.github/workflows/validate-ios.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retime-ios-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: iOS simulator build, no signing
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Select Xcode 26.0.1
+        run: |
+          sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer
+          xcodebuild -version
+      - name: Verify Gradle wrapper
+        run: |
+          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | shasum -a 256 -c -
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
+        with:
+          log-accepted-android-sdk-licenses: false
+      - name: Install Android SDK for Gradle configuration
+        run: sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+      - name: Install verified XcodeGen 2.44.1 and generate project
+        run: |
+          archive="$RUNNER_TEMP/xcodegen.zip"
+          curl --fail --location --retry 2 --output "$archive" https://github.com/yonaskolb/XcodeGen/releases/download/2.44.1/xcodegen.zip
+          echo "a2e905fb68446e9bb4008cdfe2e13e3f176d0cbcca828b71770f8e53fca91b73  $archive" | shasum -a 256 -c -
+          mkdir -p "$RUNNER_TEMP/retime-xcodegen"
+          unzip -q "$archive" -d "$RUNNER_TEMP/retime-xcodegen"
+          generator="$(find "$RUNNER_TEMP/retime-xcodegen" -type f -name xcodegen -print -quit)"
+          test -n "$generator"
+          "$generator" --version
+          cd iosApp
+          "$generator" generate
+      - name: Build simulator app and extensions without signing
+        working-directory: iosApp
+        run: |
+          xcodebuild -project ReTime.xcodeproj -scheme ReTime -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+      - name: Explain validation scope
+        run: echo "Simulator build only. No Family Controls entitlement approval or physical iPhone runtime is established."

@@ -48,7 +48,8 @@ internal class ProductRepository(private val context: Context) {
             extensions=dao.extensions(start.minusDays(1).toInstant().toEpochMilli()),interventions=interventions,
             timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },
             theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true",
-            backgroundMonitoring=dao.meta("backgroundMonitoring")=="true"
+            backgroundMonitoring=dao.meta("backgroundMonitoring")=="true",
+            hiddenDashboardSections=dao.meta("hiddenDashboardSections").orEmpty().split("|").filter { it in dashboardSections }.toSet()
         )
         state to DeviceCapabilities.icons(context,(catalog.map { it.id } + appRows.filter { it.dayKey==state.today?.key }.map { it.appId }).toSet())
     }

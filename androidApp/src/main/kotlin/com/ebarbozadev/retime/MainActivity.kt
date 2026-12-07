@@ -90,6 +90,12 @@ class MainActivity : ComponentActivity() {
         accessibilitySettings={ launchSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
         setInterventionConsent={ consent -> mutate { repo.dao.putMeta(MetaRecord("interventionConsent",consent.toString())) } },
         setBackgroundMonitoring={ enabled -> mutate { repo.dao.putMeta(MetaRecord("backgroundMonitoring",enabled.toString())) } },
+        setDashboardSection={ section, visible -> mutate {
+            require(section in dashboardSections)
+            val hidden=repo.dao.meta("hiddenDashboardSections").orEmpty().split("|").filter { it in dashboardSections }.toMutableSet()
+            if(visible) hidden.remove(section) else hidden.add(section)
+            repo.dao.putMeta(MetaRecord("hiddenDashboardSections",hidden.sorted().joinToString("|")))
+        } },
         saveApp={ row -> mutate { repo.dao.saveSettings(row.copy(category=row.category.trim().take(60),classification=row.classification.trim().take(60))) } },
         saveRule={ rule -> mutate {
             require(BackupFiles.validRule(rule))
