@@ -107,7 +107,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         TextButton(onClick={controlSection=""}) { Text("‹") }
                                         PageTitle(when(controlSection) { "rules"->"Regras";"profiles"->"Perfis";else->"Intervenções" })
                                     }
-                                } else PageTitle(page.title)
+                                } else PageTitle(page.title,Modifier.weight(1f))
                                 if(page==Page.Control) {
                                     if(controlSection.isEmpty() || controlSection=="rules") SoftButton("+ Nova regra",{newRule()},enabled=!s.loading)
                                     else if(controlSection=="profiles") SoftButton("+ Novo perfil",{profileDraft=ProfileRecord("","")},enabled=!s.loading)
@@ -167,7 +167,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     val connected=s.interventionConsent && s.interventionReady
                                     val configure={if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent"}
                                     if(controlSection.isEmpty() && s.rules.isEmpty()) {
-                                        Column(Modifier.fillMaxWidth().padding(top=32.dp,bottom=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
+                                        Column(Modifier.fillMaxWidth().padding(top=38.dp,bottom=24.dp),horizontalAlignment=Alignment.CenterHorizontally,
                                             verticalArrangement=Arrangement.spacedBy(12.dp)) {
                                             Box(Modifier.size(88.dp).background(MaterialTheme.colorScheme.secondaryContainer,RoundedCornerShape(50)),
                                                 contentAlignment=Alignment.Center) { GlyphIcon(Glyph.Shield,MaterialTheme.colorScheme.primary,44) }
@@ -313,7 +313,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                     Small(s.appName(slice.appId)+" · "+formatUsageDuration(slice.end-slice.start))
                     EditorialField(label,{label=it.take(60)},label={Text("Classificação personalizada")},singleLine=true)
                 }
-            },confirmButton={Button(onClick={actions.reclassify(slice,label);classDraft=null}){Text("Salvar")}},
+            },confirmButton={Button(shape=Shape,onClick={actions.reclassify(slice,label);classDraft=null}){Text("Salvar")}},
                 dismissButton={TextButton(onClick={classDraft=null}){Text("Cancelar")}})
         }
         if(confirm.isNotEmpty()) {
@@ -324,7 +324,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 else->"Esta ação exclui observações, sessões, notificações e eventos de intervenção salvos. Não apaga dados nativos do Android. Não reimportaremos períodos anteriores à exclusão."
             }
             EditorialDialog(onDismissRequest={confirm=""},title={Text(title)},text={Text(body)},
-                confirmButton={Button(onClick={when(confirm){"consent"->{actions.setInterventionConsent(true);actions.accessibilitySettings()};"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
+                confirmButton={Button(shape=Shape,onClick={when(confirm){"consent"->{actions.setInterventionConsent(true);actions.accessibilitySettings()};"export"->actions.exportCsv();else->actions.clearHistory()};confirm=""}){Text("Confirmar")}},
                 dismissButton={TextButton(onClick={confirm=""}){Text("Cancelar")}})
         }
         if(passwordMode.isNotEmpty()) PasswordDialog(passwordMode=="restore",{passwordMode=""},{password->
@@ -551,7 +551,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     GoalsSection(s,a,goal)
     Insights(s,editRule)
     Section("Relatório")
-    SoftButton("Exportar histórico CSV",export,modifier=Modifier.fillMaxWidth(),icon=Glyph.Download)
+    SoftButton("Exportar histórico CSV",export,modifier=Modifier.fillMaxWidth(),icon=Glyph.Download,wide=true)
     Small("O relatório em tela reflete o período selecionado. O CSV contém as durações por app armazenadas.")
 }
 @Composable private fun GoalsSection(s: ProductState,a: ProductActions,edit:(GoalRecord)->Unit) {
@@ -648,7 +648,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             ToggleRow("Ativa",draft.enabled){draft=draft.copy(enabled=it)}
             Small("Contadores de uso estimados não aplicam bloqueio rigoroso. Horários, bloqueios permanentes e pausas exigem serviço consentido. Configurações de dias e exceções são locais.")
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir regra",color=MaterialTheme.colorScheme.error)}
-        }},confirmButton={Button(enabled=valid,onClick={
+        }},confirmButton={Button(shape=Shape,enabled=valid,onClick={
             save(draft.copy(amount=if(numeric) amount.toLong() else 0,startMinute=parseClock(start) ?: 0,endMinute=parseClock(end) ?: 0,
                 extensionMinutes=extra.toInt(),maxExtensions=maximum.toInt(),extensionIntervalMinutes=interval.toInt()))
         }){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
@@ -660,7 +660,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val valid=draft.name.isNotBlank()&&draft.days!=0&&(!draft.scheduled||parseClock(start)!=null&&parseClock(end)!=null&&parseClock(start)!=parseClock(end))
     EditorialDialog(onDismissRequest=close,title={Text("Perfil de utilização")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
+            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},placeholder={Text("Nome")},singleLine=true)
             ToggleRow("Agendamento",draft.scheduled){draft=draft.copy(scheduled=it)}
             if(draft.scheduled) {
                 DaysEditor(draft.days){draft=draft.copy(days=it)}
@@ -670,7 +670,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             ToggleRow("Ativo",draft.enabled){draft=draft.copy(enabled=it)}
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir perfil")}
         }
-    },confirmButton={Button(enabled=valid,onClick={save(draft.copy(startMinute=parseClock(start)?:0,endMinute=parseClock(end)?:0))}){Text("Salvar")}},
+    },confirmButton={Button(shape=Shape,enabled=valid,onClick={save(draft.copy(startMinute=parseClock(start)?:0,endMinute=parseClock(end)?:0))}){Text("Salvar")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 @Composable private fun GoalEditor(original:GoalRecord,categories:List<String>,close:()->Unit,save:(GoalRecord)->Unit,delete:(String)->Unit) {
@@ -678,14 +678,14 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var minutes by remember(original){mutableStateOf(original.targetMinutes.toString())}
     EditorialDialog(onDismissRequest=close,title={Text("Meta pessoal")},text={
         Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)){
-            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},singleLine=true)
+            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},placeholder={Text("Nome")},singleLine=true)
             EditorialField(minutes,{minutes=it.filter(Char::isDigit).take(4)},label={Text("Minutos por dia")},singleLine=true)
             Choice("Escopo",draft.category,listOf("" to "Uso observado total")+categories.map { it to it },{draft=draft.copy(category=it)})
             ToggleRow("Meta mínima (em vez de máxima)",draft.minimum){draft=draft.copy(minimum=it)}
             Small("Metas não bloqueiam aplicativos.")
             if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir meta")}
         }
-    },confirmButton={Button(enabled=draft.name.isNotBlank()&&(minutes.toIntOrNull() ?: -1) in 1..1440,onClick={save(draft.copy(targetMinutes=minutes.toInt()))}){Text("Salvar")}},
+    },confirmButton={Button(shape=Shape,enabled=draft.name.isNotBlank()&&(minutes.toIntOrNull() ?: -1) in 1..1440,onClick={save(draft.copy(targetMinutes=minutes.toInt()))}){Text("Salvar")}},
         dismissButton={TextButton(onClick=close){Text("Cancelar")}})
 }
 @Composable private fun PasswordDialog(restore:Boolean,close:()->Unit,submit:(String)->Unit) {
@@ -695,7 +695,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             Small(if(restore) "A restauração substitui configurações e desativa regras/perfis até nova confirmação. Não altera seu histórico."
                 else "Backup de configurações com senha, sem histórico de uso. Guarde a senha; ela não pode ser recuperada.")
             EditorialField(password,{password=it.take(256)},label={Text("Senha (mín. 12 caracteres)")},visualTransformation=PasswordVisualTransformation(),singleLine=true)
-        }},confirmButton={Button(enabled=password.length>=12,onClick={val p=password;password="";submit(p)}){Text("Selecionar arquivo")}},
+        }},confirmButton={Button(shape=Shape,enabled=password.length>=12,onClick={val p=password;password="";submit(p)}){Text("Selecionar arquivo")}},
         dismissButton={TextButton(onClick={password="";close()}){Text("Cancelar")}})
 }
 

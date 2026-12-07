@@ -85,8 +85,8 @@ private val FieldShape=RoundedCornerShape(9.dp)
     MaterialTheme(colorScheme=scheme,typography=typography,shapes=Shapes(small=FieldShape,medium=CardShape,large=RoundedCornerShape(18.dp)),content=content)
 }
 
-@Composable internal fun PageTitle(value:String) {
-    Text(value,style=MaterialTheme.typography.headlineLarge,maxLines=2)
+@Composable internal fun PageTitle(value:String,modifier:Modifier=Modifier) {
+    Text(value,modifier=modifier,style=MaterialTheme.typography.headlineLarge,maxLines=2)
 }
 @Composable internal fun PageSection(value:String) {
     Text(value,style=MaterialTheme.typography.titleLarge)
@@ -198,12 +198,12 @@ private val FieldShape=RoundedCornerShape(9.dp)
         EditorialSwitch(value,onChange,description=label)
     }
 }
-@Composable internal fun SoftButton(label:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier,icon:Glyph?=null) {
+@Composable internal fun SoftButton(label:String,onClick:()->Unit,enabled:Boolean=true,modifier:Modifier=Modifier,icon:Glyph?=null,wide:Boolean=false) {
     val c=MaterialTheme.colorScheme
     Box(modifier.heightIn(min=48.dp).clip(FieldShape).clickable(enabled=enabled,role=Role.Button,onClick=onClick),
         contentAlignment=Alignment.Center) {
-        Row(Modifier.background(c.primaryContainer.copy(alpha=if(enabled) 1f else .45f),FieldShape).padding(horizontal=14.dp,vertical=10.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
+        Row((if(wide) Modifier.fillMaxWidth() else Modifier).background(c.primaryContainer.copy(alpha=if(enabled) 1f else .45f),FieldShape).padding(horizontal=14.dp,vertical=10.dp),
+            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp,Alignment.CenterHorizontally)) {
             if(icon!=null) GlyphIcon(icon,if(enabled)c.primary else c.onSurfaceVariant,18)
             Text(label,color=if(enabled)c.primary else c.onSurfaceVariant,fontSize=13.sp,fontWeight=FontWeight.SemiBold)
         }
