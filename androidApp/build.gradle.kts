@@ -23,6 +23,7 @@ android {
 }
 kotlin { compilerOptions { jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17) } }
 dependencies {
+    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.10.2")
     implementation(project(":shared"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation(compose.runtime)

@@ -1,4 +1,6 @@
 plugins {
+    id("com.google.devtools.ksp")
+    id("androidx.room")
     id("org.jetbrains.kotlin.multiplatform")
     id("com.android.library")
     id("org.jetbrains.compose")
@@ -19,6 +21,9 @@ kotlin {
     }
     sourceSets {
         commonMain.dependencies {
+            api("androidx.room:room-runtime:2.8.4")
+            implementation("androidx.sqlite:sqlite-bundled:2.6.2")
+            implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.10.2")
             implementation(compose.runtime)
             implementation(compose.foundation)
             implementation(compose.material3)
@@ -40,3 +45,11 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    add("kspAndroid", "androidx.room:room-compiler:2.8.4")
+    add("kspIosX64", "androidx.room:room-compiler:2.8.4")
+    add("kspIosArm64", "androidx.room:room-compiler:2.8.4")
+    add("kspIosSimulatorArm64", "androidx.room:room-compiler:2.8.4")
+}
+room { schemaDirectory("$projectDir/schemas") }

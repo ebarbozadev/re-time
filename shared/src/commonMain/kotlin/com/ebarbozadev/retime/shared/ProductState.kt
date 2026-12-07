@@ -1,0 +1,50 @@
+package com.ebarbozadev.retime.shared
+
+data class CatalogApp(val id: String, val name: String, val canControl: Boolean = false)
+data class ProductState(
+    val access: UsageAccess = UsageAccess.Unknown,
+    val notificationsAllowed: Boolean = false, val listenerConnected: Boolean = false,
+    val interventionReady: Boolean = false, val loading: Boolean = false, val error: String? = null,
+    val date: String = "", val dateLabel: String = "", val zone: String = "", val now: Long = 0,
+    val weekday: Int = 0, val minute: Int = 0, val currentDayStart: Long = 0, val weekStart: Long = 0,
+    val catalog: List<CatalogApp> = emptyList(), val days: List<DayRecord> = emptyList(),
+    val apps: List<AppDayRecord> = emptyList(), val sessions: List<SessionRecord> = emptyList(),
+    val settings: List<AppSettingsRecord> = emptyList(), val rules: List<RuleRecord> = emptyList(),
+    val profiles: List<ProfileRecord> = emptyList(), val goals: List<GoalRecord> = emptyList(),
+    val notifications: List<NotificationRecord> = emptyList(), val extensions: List<ExtensionRecord> = emptyList(),
+    val interventions: List<InterventionRecord> = emptyList(),
+    val timeLabels: Map<Long,String> = emptyMap(), val theme: String = "System", val interventionConsent: Boolean = false
+) {
+    val today get() = days.firstOrNull { it.date == date && it.zone == zone }
+    val todayApps get() = apps.filter { it.dayKey == today?.key }
+    val todaySessions get() = sessions.filter { it.dayKey == today?.key }
+    val currentZoneDays get() = days.filter { it.zone == zone }
+    fun settingsFor(app: String) = settings.firstOrNull { it.appId == app } ?: AppSettingsRecord(app)
+    fun appName(id: String) = catalog.firstOrNull { it.id == id }?.name ?: apps.firstOrNull { it.appId == id }?.name ?: id
+    fun currentProfiles(): Set<String> = profiles.filter {
+        it.enabled && (!it.scheduled || withinSchedule(it.days,weekday,minute,it.startMinute,it.endMinute))
+    }.map { it.id }.toSet()
+    fun currentRuleInput(appId: String, foregroundStart: Long? = null, reliableLive: Boolean = false): RuleInput {
+        val config = settingsFor(appId)
+        val counters = rules.associate { rule ->
+            val matching = if (rule.group) settings.filter { it.category == rule.target }.map { it.appId }.toSet() else setOf(rule.target)
+            val todayRows = todayApps.filter { it.appId in matching }
+            val weekKeys = currentZoneDays.filter { it.dayStart >= weekStart }.map { it.key }.toSet()
+            val weekRows = apps.filter { it.dayKey in weekKeys && it.appId in matching }
+            val value: Long? = when (runCatching { RuleKind.valueOf(rule.kind) }.getOrNull()) {
+                RuleKind.Daily -> todayRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis / 1L }?.div(60_000)
+                RuleKind.Weekly -> weekRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis }?.div(60_000)
+                RuleKind.Openings -> todayRows.mapNotNull { it.openings }.takeIf { it.isNotEmpty() }?.sum()?.toLong()
+                RuleKind.Session -> foregroundStart?.let { (now-it).coerceAtLeast(0)/60_000 }
+                RuleKind.Interval -> todaySessions.filter { it.appId == appId && it.end <= now }.maxOfOrNull { it.end }?.let { (now-it)/60_000 }
+                else -> null
+            }
+            rule.id to Counter(value, reliableLive && rule.kind == RuleKind.Session.name)
+        }
+        return RuleInput(appId,config.category,weekday,minute,counters,currentProfiles(),
+            extensions.filter { it.appId == appId && it.expiresAt > now }.map { it.ruleId }.toSet(),
+            excluded=config.excludeControl, essential=catalog.none { it.id == appId && it.canControl },
+            interventionReady=interventionReady && interventionConsent)
+    }
+}
+fun DayRecord.hours(): List<Long?> = hourValues.split("|").map { it.toLongOrNull() }
