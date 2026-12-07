@@ -1,0 +1,132 @@
+name: ReTime
+options:
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    CODE_SIGN_STYLE: Automatic
+    TARGETED_DEVICE_FAMILY: "1,2"
+targets:
+  ReTime:
+    type: application
+    platform: iOS
+    sources: [App, NativeShared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebarbozadev.retime.dev
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(SRCROOT)/../shared/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
+        OTHER_LDFLAGS: "$(inherited) -framework ReTimeShared"
+    info:
+      path: Generated/App-Info.plist
+      properties:
+        CFBundleDisplayName: Re:Time
+        UILaunchScreen: {}
+    entitlements:
+      path: Generated/App.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.ebarbozadev.retime.dev
+    preBuildScripts:
+      - name: Build shared Kotlin framework
+        basedOnDependencyAnalysis: false
+        script: |
+          if [ "$OVERRIDE_KOTLIN_BUILD_IDE_SUPPORTED" = "YES" ]; then exit 0; fi
+          cd "$SRCROOT/.."
+          ./gradlew :shared:embedAndSignAppleFrameworkForXcode
+    dependencies:
+      - target: ReTimeMonitor
+        embed: true
+      - target: ReTimeReport
+        embed: true
+      - target: ReTimeShield
+        embed: true
+      - target: ReTimeShieldAction
+        embed: true
+  ReTimeMonitor:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Monitor, NativeShared]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebarbozadev.retime.dev.monitor
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/Monitor-Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.deviceactivity.monitor-extension
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ReTimeMonitorExtension"
+    entitlements:
+      path: Generated/Monitor.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+        com.apple.security.application-groups:
+          - group.com.ebarbozadev.retime.dev
+  ReTimeReport:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Report]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebarbozadev.retime.dev.report
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/Report-Info.plist
+      properties:
+        EXAppExtensionAttributes:
+          EXExtensionPointIdentifier: com.apple.deviceactivityui.report-extension
+    entitlements:
+      path: Generated/Report.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+  ReTimeShield:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/Shield]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebarbozadev.retime.dev.shield
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/Shield-Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettingsUI.shield-configuration-service
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ReTimeShieldConfiguration"
+    entitlements:
+      path: Generated/Shield.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+  ReTimeShieldAction:
+    type: app-extension
+    platform: iOS
+    sources: [Extensions/ShieldAction]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.ebarbozadev.retime.dev.shieldaction
+        APPLICATION_EXTENSION_API_ONLY: YES
+    info:
+      path: Generated/ShieldAction-Info.plist
+      properties:
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.ManagedSettings.shield-action-service
+          NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ReTimeShieldAction"
+    entitlements:
+      path: Generated/ShieldAction.entitlements
+      properties:
+        com.apple.developer.family-controls: true
+schemes:
+  ReTime:
+    build:
+      targets:
+        ReTime: all
+    run:
+      config: Debug
+    archive:
+      config: Release
