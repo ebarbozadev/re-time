@@ -42,11 +42,13 @@ internal class ProductRepository(private val context: Context) {
             dateLabel=now.format(DateTimeFormatter.ofPattern("EEEE, d 'de' MMM",Locale.forLanguageTag("pt-BR"))).replaceFirstChar { it.uppercase() },
             zone=now.zone.id,now=now.toInstant().toEpochMilli(),weekday=now.dayOfWeek.value-1,
             minute=now.hour*60+now.minute,currentDayStart=start.toInstant().toEpochMilli(),weekStart=week.toInstant().toEpochMilli(),
+            recentWeekStart=start.minusDays(6).toInstant().toEpochMilli(),recentMonthStart=start.minusDays(29).toInstant().toEpochMilli(),
             catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=dao.settings(),rules=dao.rules(),
             profiles=dao.profiles(),goals=dao.goals(),notifications=notifications,
             extensions=dao.extensions(start.minusDays(1).toInstant().toEpochMilli()),interventions=interventions,
             timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },
-            theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true"
+            theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true",
+            backgroundMonitoring=dao.meta("backgroundMonitoring")=="true"
         )
         state to DeviceCapabilities.icons(context,(catalog.map { it.id } + appRows.filter { it.dayKey==state.today?.key }.map { it.appId }).toSet())
     }

@@ -23,6 +23,7 @@ class ReTimeInterventionService : AccessibilityService() {
     private var lastNotice=""
     private var lastAction=0L
     private var skipPauseForSession=false
+    private var lastCounterRefresh=0L
     companion object {
         @Volatile var connected=false; private set
         @Volatile private var bypassApp: String?=null
@@ -54,7 +55,7 @@ class ReTimeInterventionService : AccessibilityService() {
                     lastAction=now
                     // Recheck consent and current package before acting; fail open on any failure.
                     val allowed=withContext(Dispatchers.IO) { runCatching { AndroidDatabase.dao(applicationContext).meta("interventionConsent")=="true" }.getOrDefault(false) }
-                    if(!allowed || foreground!=id || !interactive()) break
+                    if(!allowed || DeviceCapabilities.access(this@ReTimeInterventionService)!=UsageAccess.Authorized || !DeviceCapabilities.interventionEnabled(this@ReTimeInterventionService) || foreground!=id || !interactive()) break
                     val redirected=performGlobalAction(GLOBAL_ACTION_HOME)
                     val selected=rules.firstOrNull { it.id==result.hits.firstOrNull()?.id }
                     val pause=result.kind==DecisionKind.Pause
@@ -66,7 +67,7 @@ class ReTimeInterventionService : AccessibilityService() {
                         Toast.makeText(applicationContext,if(pause) "Re:Time · pausa de conscientização" else "Re:Time · restrição ativa",Toast.LENGTH_SHORT).show()
                     }
                     withContext(Dispatchers.IO) {
-                        runCatching { AndroidDatabase.dao(applicationContext).insertIntervention(InterventionRecord(UUID.randomUUID().toString(),id,now,if(redirected) "Redirecionado à tela inicial" else "Intervenção falhou",result.hits.joinToString(",") { it.id })) }
+                        runCatching { AndroidDatabase.dao(applicationContext).recordIntervention(InterventionRecord(UUID.randomUUID().toString(),id,now,if(redirected) "Redirecionado à tela inicial" else "Intervenção falhou",result.hits.joinToString(",") { it.id })) }
                     }
                     break
                 }
@@ -99,6 +100,15 @@ class ReTimeInterventionService : AccessibilityService() {
         val rules=dao.rules().filter { it.enabled && (if(it.group) it.target==config.category && config.category.isNotBlank() else it.target==id) && !(skipPauseForSession && it.kind==RuleKind.Pause.name) }
         if(rules.isEmpty()) return null
         val now=ZonedDateTime.now()
+        // Refresh estimated counters at most once per minute, only when a foreground rule needs them.
+        val elapsed=android.os.SystemClock.elapsedRealtime()
+        if(rules.any { it.kind in listOf(RuleKind.Daily.name,RuleKind.Weekly.name,RuleKind.Openings.name,RuleKind.Interval.name) } &&
+            (lastCounterRefresh==0L || elapsed-lastCounterRefresh>=60_000L)) {
+            lastCounterRefresh=elapsed
+            try { AndroidUsageImporter(applicationContext,dao).import(now,daysBack=0) }
+            catch(e: CancellationException) { throw e }
+            catch(_: Exception) { /* Missing usage must not authorize a restrictive action. */ }
+        }
         val dayStart=now.toLocalDate().atStartOfDay(now.zone)
         val weekStart=dayStart.minusDays((now.dayOfWeek.value-1).toLong())
         val days=dao.days(14)

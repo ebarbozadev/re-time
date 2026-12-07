@@ -49,4 +49,25 @@ class DomainLogicTest {
         assertEquals(DecisionKind.Allowed,evaluateRules(listOf(daily.copy(days=2)),input).kind)
         assertEquals(DecisionKind.Restricted,evaluateRules(listOf(daily.copy(group=true,target="Social")),input).kind)
     }
+
+    @kotlin.test.Test fun pauseRequiresPermission() {
+        val pause=RuleSpec("p","A",false,RuleKind.Pause,10,RestrictionLevel.Notice)
+        val input=RuleInput("A","Social",0,100)
+        kotlin.test.assertEquals(DecisionKind.Uncertain,evaluateRules(listOf(pause),input).kind)
+        kotlin.test.assertEquals(DecisionKind.Pause,evaluateRules(listOf(pause),input.copy(interventionReady=true)).kind)
+    }
+
+    @kotlin.test.Test fun groupCounterUsesUnionAndIntervalNeedsEntry() {
+        val day=DayRecord("d","2026-12-07","UTC","Seg",0,86_400_000,0,300_000,180_000,null,"","")
+        val daily=RuleRecord("d1","Social",true,RuleKind.Daily.name,3,RestrictionLevel.Notice.name)
+        val interval=RuleRecord("i","A",false,RuleKind.Interval.name,2,RestrictionLevel.Notice.name)
+        val state=ProductState(date=day.date,zone=day.zone,now=300_000,days=listOf(day),
+            settings=listOf(AppSettingsRecord("A","Social"),AppSettingsRecord("B","Social")),
+            sessions=listOf(SessionRecord("d","A",0,120_000,""),SessionRecord("d","B",60_000,180_000,"")),
+            rules=listOf(daily,interval))
+        val input=state.currentRuleInput("A",foregroundStart=240_000)
+        kotlin.test.assertEquals(3L,input.counters["d1"]?.value)
+        kotlin.test.assertEquals(2L,input.counters["i"]?.value)
+        kotlin.test.assertNull(state.currentRuleInput("A").counters["i"]?.value)
+    }
 }

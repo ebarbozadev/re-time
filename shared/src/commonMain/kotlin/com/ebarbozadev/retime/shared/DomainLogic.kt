@@ -53,7 +53,7 @@ fun evaluateRules(rules: List<RuleSpec>, input: RuleInput): RuleResult {
         val counterBased = !scheduled && rule.kind != RuleKind.Always && rule.kind != RuleKind.Pause
         val outcome = when {
             triggered == null -> DecisionKind.Uncertain
-            rule.kind == RuleKind.Pause -> DecisionKind.Pause
+            rule.kind == RuleKind.Pause -> if (input.interventionReady) DecisionKind.Pause else DecisionKind.Uncertain
             rule.level == RestrictionLevel.Notice -> DecisionKind.Warning
             counterBased && counter?.reliable != true -> DecisionKind.Uncertain
             !input.interventionReady -> DecisionKind.Uncertain

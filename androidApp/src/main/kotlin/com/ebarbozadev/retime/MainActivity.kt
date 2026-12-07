@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
                     val (value,appIcons)=repo.load(importUsage)
                     icons.value=appIcons
                     state.value=value
+                    MonitoringSchedule.sync(applicationContext,value.backgroundMonitoring && value.access==UsageAccess.Authorized)
                 } catch (e: CancellationException) { throw e }
                 catch (_: Exception) { state.value=state.value.copy(loading=false,error="Não foi possível concluir a operação. Confira os dados e tente novamente.") }
             }
@@ -88,6 +89,7 @@ class MainActivity : ComponentActivity() {
         notificationSettings={ launchSettings(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS) },
         accessibilitySettings={ launchSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
         setInterventionConsent={ consent -> mutate { repo.dao.putMeta(MetaRecord("interventionConsent",consent.toString())) } },
+        setBackgroundMonitoring={ enabled -> mutate { repo.dao.putMeta(MetaRecord("backgroundMonitoring",enabled.toString())) } },
         saveApp={ row -> mutate { repo.dao.saveSettings(row.copy(category=row.category.trim().take(60),classification=row.classification.trim().take(60))) } },
         saveRule={ rule -> mutate {
             require(BackupFiles.validRule(rule))

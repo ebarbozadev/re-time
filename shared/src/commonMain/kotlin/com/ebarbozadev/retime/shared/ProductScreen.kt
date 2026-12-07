@@ -194,10 +194,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         Line()
                                     }
                                 }
-                                Page.Analysis -> AnalysisPage(s,actions,{classDraft=it},{goalDraft=it},{ruleDraft=it})
+                                Page.Analysis -> AnalysisPage(s,actions,{classDraft=it},{goalDraft=it},{ruleDraft=it},{confirm="export"})
                                 Page.Settings -> {
                                     Section("Permissões e integridade")
                                     SettingAction("Acesso aos dados de uso",if(s.access==UsageAccess.Authorized) "Autorizado" else "Não autorizado",actions.usageSettings)
+                                    ToggleRow("Atualizar uso em segundo plano",s.backgroundMonitoring,actions.setBackgroundMonitoring)
+                                    Small("Opcional, atualização local agendada a cada 30 minutos, sujeita às otimizações do Android. Não é um cronômetro em tempo real.")
                                     SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Autorizado, aguardando conexão" else "Não autorizado",actions.notificationSettings)
                                     ToggleRow("Consentir intervenções",s.interventionConsent) { if(it) confirm="consent" else actions.setInterventionConsent(false) }
                                     Small("O serviço usa somente o identificador do app ativo. Não lê texto, tela ou mensagens. Você pode revogar o acesso a qualquer momento.")
@@ -390,7 +392,18 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         Column { Text(s.appName(id),fontWeight=FontWeight.SemiBold,fontSize=18.sp); Small(id) }
     }
     BigMetric(elapsed(row?.millis),"Uso observado hoje")
-    Small("Aberturas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+s.todaySessions.count { it.appId==id })
+    val appSessions=s.todaySessions.filter { it.appId==id }
+    val appNotifications=s.notifications.count { it.appId==id && it.at>=s.currentDayStart && it.at<=s.now }
+    Small("Aberturas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+(if(appSessions.isNotEmpty()) appSessions.size.toString() else "—"))
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+        MetricBox("Maior sessão",elapsed(appSessions.maxOfOrNull { it.end-it.start }),Modifier.weight(1f))
+        MetricBox("Notificações",if(appNotifications>0 || s.listenerConnected && s.notificationsAllowed) appNotifications.toString() else "—",Modifier.weight(1f))
+    }
+    if(appSessions.isNotEmpty()) {
+        Small("Primeiro uso: "+(s.timeLabels[appSessions.minOf { it.start }] ?: "—"))
+        Small("Último uso: "+(s.timeLabels[appSessions.maxOf { it.end }] ?: "—"))
+    }
+    Small("Notificações observadas após a conexão do serviço.")
     Section("Organização")
     OutlinedTextField(category,{category=it.take(60)},Modifier.fillMaxWidth(),label={Text("Categoria")},singleLine=true,shape=Shape)
     val existing=s.settings.map { it.category }.filter { it.isNotBlank() }.distinct()
@@ -436,7 +449,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     } else if(hit?.kind==DecisionKind.Uncertain) Small("Dados ou permissão insuficientes para aplicar restrição.")
 }
 
-@Composable private fun AnalysisPage(s: ProductState,a: ProductActions,reclassify:(SessionRecord)->Unit,goal:(GoalRecord)->Unit,editRule:(RuleRecord)->Unit) {
+@Composable private fun AnalysisPage(s: ProductState,a: ProductActions,reclassify:(SessionRecord)->Unit,goal:(GoalRecord)->Unit,editRule:(RuleRecord)->Unit,export:()->Unit) {
     var period by remember { mutableStateOf("Dia") }
     var date by remember { mutableStateOf(s.date) }
     var show by remember { mutableIntStateOf(30) }
@@ -449,9 +462,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         }
     }
     if(period=="Dia") Choice("Data",effectiveDate,options,{date=it;show=30})
-    val n=if(period=="Semana") 7 else 30
+    val start=if(period=="Semana") s.recentWeekStart else s.recentMonthStart
     val selected=if(period=="Dia") current.filter { it.date==effectiveDate }
-        else current.filter { it.dayStart>=s.currentDayStart-(n-1)*86_400_000L && it.dayStart<=s.currentDayStart }
+        else current.filter { it.dayStart>=start && it.dayStart<=s.currentDayStart }
     val values=selected.mapNotNull { it.observedMillis }
     BigMetric(if(values.isEmpty()) "—" else elapsed(if(period=="Dia") values.sum() else (values.sum()/values.size)),
         if(period=="Dia") "Uso observado" else "Média por dia com duração observada")
@@ -485,7 +498,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         Small(if(pct==null) "Base de comparação indisponível." else "Dois dias civis consecutivos arquivados: "+(if(pct>=0) "+" else "")+((pct*10).toInt()/10.0)+"% de duração observada (estimativa).")
     } else Small("Ainda não há dois dias consecutivos arquivados com janela equivalente.")
     Section("Mapa de uso por horário")
-    val heat=current.filter { it.dayStart>=s.currentDayStart-6*86_400_000L }.take(7).reversed()
+    val heat=current.filter { it.dayStart>=s.recentWeekStart && it.dayStart<=s.currentDayStart }.take(7).reversed()
     if(heat.isEmpty()) Small("Sem observações para mapa de calor.")
     heat.forEach { day ->
         Row(Modifier.fillMaxWidth().semantics { contentDescription=day.label+": "+day.hourLabels.split("|").zip(day.hours()).joinToString { (hour,value)->hour+" "+elapsed(value) } },
@@ -508,7 +521,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     GoalsSection(s,a,goal)
     Insights(s,editRule)
     Section("Relatório")
-    TextButton(onClick=a.exportCsv){Text("Exportar histórico CSV")}
+    TextButton(onClick=export){Text("Exportar histórico CSV")}
     Small("O relatório em tela reflete o período selecionado. O CSV contém as durações por app armazenadas.")
 }
 @Composable private fun GoalsSection(s: ProductState,a: ProductActions,edit:(GoalRecord)->Unit) {

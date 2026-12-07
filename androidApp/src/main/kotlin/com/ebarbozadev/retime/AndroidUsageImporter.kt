@@ -11,9 +11,11 @@ import java.util.Locale
 /** Query available events once and replace day snapshots. All durations remain estimated. */
 internal class AndroidUsageImporter(private val context: Context, private val dao: ReTimeDao) {
     @Suppress("DEPRECATION")
-    suspend fun import(now: ZonedDateTime = ZonedDateTime.now()) {
+    suspend fun import(now: ZonedDateTime = ZonedDateTime.now(), daysBack: Int = 6) {
+        require(daysBack in 0..6)
+        if (DeviceCapabilities.access(context) != UsageAccess.Authorized) return
         val end = now.toInstant().toEpochMilli()
-        val first = now.toLocalDate().minusDays(6).atStartOfDay(now.zone)
+        val first = now.toLocalDate().minusDays(daysBack.toLong()).atStartOfDay(now.zone)
         val cutoff = dao.meta("deleteBefore")?.toLongOrNull() ?: Long.MIN_VALUE
         val queryStart = maxOf(first.minusDays(1).toInstant().toEpochMilli(),cutoff)
         if (queryStart >= end) return
@@ -38,7 +40,8 @@ internal class AndroidUsageImporter(private val context: Context, private val da
         val excluded = config.values.filter { it.excludeMonitoring }.map { it.appId }.toSet()
         val names = mutableMapOf<String,String>()
         val locale = Locale.forLanguageTag("pt-BR")
-        for (index in 0..6) {
+        for (index in 0..daysBack) {
+            if (DeviceCapabilities.access(context) != UsageAccess.Authorized) return
             val day = first.toLocalDate().plusDays(index.toLong()).atStartOfDay(now.zone)
             val next = day.toLocalDate().plusDays(1).atStartOfDay(now.zone)
             val dayStart = day.toInstant().toEpochMilli()
@@ -74,6 +77,7 @@ internal class AndroidUsageImporter(private val context: Context, private val da
             val record = DayRecord(key,day.toLocalDate().toString(),now.zone.id,
                 day.format(DateTimeFormatter.ofPattern("EEE, d 'de' MMM",locale)),dayStart,dayEnd,from,until,total,timeline.unlocks,
                 hours.joinToString("|"),values.joinToString("|"))
+            if (DeviceCapabilities.access(context) != UsageAccess.Authorized) return
             dao.replaceSnapshot(record,rows,timeline.sessions.map {
                 SessionRecord(key,it.app,it.start,it.end,config[it.app]?.classification.orEmpty())
             })

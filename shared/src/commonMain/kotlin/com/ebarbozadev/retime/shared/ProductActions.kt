@@ -6,6 +6,7 @@ data class ProductActions(
     val notificationSettings: () -> Unit,
     val accessibilitySettings: () -> Unit,
     val setInterventionConsent: (Boolean) -> Unit,
+    val setBackgroundMonitoring: (Boolean) -> Unit,
     val saveApp: (AppSettingsRecord) -> Unit,
     val saveRule: (RuleRecord) -> Unit,
     val deleteRule: (String) -> Unit,

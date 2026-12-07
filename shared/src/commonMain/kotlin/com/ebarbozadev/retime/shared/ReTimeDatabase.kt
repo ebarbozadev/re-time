@@ -113,6 +113,12 @@ abstract class ReTimeDao {
     }
 
     @Transaction
+    open suspend fun recordIntervention(row: InterventionRecord) {
+        if (row.at < (meta("deleteBefore")?.toLongOrNull() ?: Long.MIN_VALUE)) return
+        insertIntervention(row)
+    }
+
+    @Transaction
     open suspend fun removeHistory(cutoff: Long) {
         putMeta(MetaRecord("deleteBefore", maxOf(cutoff,meta("deleteBefore")?.toLongOrNull() ?: 0L).toString()))
         clearDays(); clearAppDays(); clearSessions(); clearNotifications(); clearExtensions(); clearInterventions()

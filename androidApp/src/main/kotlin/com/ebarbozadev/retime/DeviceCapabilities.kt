@@ -7,6 +7,9 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.ApplicationInfo
 import android.os.Process
+import android.os.Build
+import android.provider.Telephony
+import androidx.core.app.NotificationManagerCompat
 import android.provider.Settings
 import android.telecom.TelecomManager
 import android.accessibilityservice.AccessibilityServiceInfo
@@ -26,7 +29,8 @@ internal object DeviceCapabilities {
     }.getOrDefault(UsageAccess.Unknown)
 
     fun notificationAllowed(context: Context): Boolean = runCatching {
-        context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(context,ReTimeNotificationListener::class.java))
+        if (Build.VERSION.SDK_INT >= 27) context.getSystemService(NotificationManager::class.java).isNotificationListenerAccessGranted(ComponentName(context,ReTimeNotificationListener::class.java))
+        else context.packageName in NotificationManagerCompat.getEnabledListenerPackages(context)
     }.getOrDefault(false)
 
     fun interventionEnabled(context: Context): Boolean = runCatching {
@@ -44,12 +48,13 @@ internal object DeviceCapabilities {
         val home = pm.queryIntentActivities(Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME),0).map { it.activityInfo.packageName }.toSet()
         val dialers = pm.queryIntentActivities(Intent(Intent.ACTION_DIAL),0).map { it.activityInfo.packageName }.toSet() +
             listOfNotNull(context.getSystemService(TelecomManager::class.java)?.defaultDialerPackage)
+        val sms = Telephony.Sms.getDefaultSmsPackage(context)
         val settings = pm.resolveActivity(Intent(Settings.ACTION_SETTINGS),0)?.activityInfo?.packageName
         return launchers.distinctBy { it.activityInfo.packageName }.map { item ->
             val info = item.activityInfo.applicationInfo
             val id = info.packageName
             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-            CatalogApp(id,item.loadLabel(pm).toString(),!system && id != context.packageName && id !in home && id !in dialers && id != settings)
+            CatalogApp(id,item.loadLabel(pm).toString(),!system && id != context.packageName && id !in home && id !in dialers && id != settings && id != sms)
         }.sortedBy { it.name.lowercase() }
     }
 

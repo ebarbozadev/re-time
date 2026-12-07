@@ -7,13 +7,15 @@ data class ProductState(
     val interventionReady: Boolean = false, val loading: Boolean = false, val error: String? = null,
     val date: String = "", val dateLabel: String = "", val zone: String = "", val now: Long = 0,
     val weekday: Int = 0, val minute: Int = 0, val currentDayStart: Long = 0, val weekStart: Long = 0,
+    val recentWeekStart: Long = 0, val recentMonthStart: Long = 0,
     val catalog: List<CatalogApp> = emptyList(), val days: List<DayRecord> = emptyList(),
     val apps: List<AppDayRecord> = emptyList(), val sessions: List<SessionRecord> = emptyList(),
     val settings: List<AppSettingsRecord> = emptyList(), val rules: List<RuleRecord> = emptyList(),
     val profiles: List<ProfileRecord> = emptyList(), val goals: List<GoalRecord> = emptyList(),
     val notifications: List<NotificationRecord> = emptyList(), val extensions: List<ExtensionRecord> = emptyList(),
     val interventions: List<InterventionRecord> = emptyList(),
-    val timeLabels: Map<Long,String> = emptyMap(), val theme: String = "System", val interventionConsent: Boolean = false
+    val timeLabels: Map<Long,String> = emptyMap(), val theme: String = "System", val interventionConsent: Boolean = false,
+    val backgroundMonitoring: Boolean = false
 ) {
     val today get() = days.firstOrNull { it.date == date && it.zone == zone }
     val todayApps get() = apps.filter { it.dayKey == today?.key }
@@ -32,11 +34,11 @@ data class ProductState(
             val weekKeys = currentZoneDays.filter { it.dayStart >= weekStart }.map { it.key }.toSet()
             val weekRows = apps.filter { it.dayKey in weekKeys && it.appId in matching }
             val value: Long? = when (runCatching { RuleKind.valueOf(rule.kind) }.getOrNull()) {
-                RuleKind.Daily -> todayRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis / 1L }?.div(60_000)
-                RuleKind.Weekly -> weekRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis }?.div(60_000)
+                RuleKind.Daily -> if (rule.group) todaySessions.filter { it.appId in matching }.takeIf { it.isNotEmpty() }?.let { unionMillis(it.map { row -> TimeSpan(row.start,row.end) })/60_000 } else todayRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis }?.div(60_000)
+                RuleKind.Weekly -> if (rule.group) sessions.filter { it.dayKey in weekKeys && it.appId in matching }.takeIf { it.isNotEmpty() }?.let { unionMillis(it.map { row -> TimeSpan(row.start,row.end) })/60_000 } else weekRows.takeIf { it.isNotEmpty() }?.sumOf { it.millis }?.div(60_000)
                 RuleKind.Openings -> todayRows.mapNotNull { it.openings }.takeIf { it.isNotEmpty() }?.sum()?.toLong()
                 RuleKind.Session -> foregroundStart?.let { (now-it).coerceAtLeast(0)/60_000 }
-                RuleKind.Interval -> todaySessions.filter { it.appId == appId && it.end <= now }.maxOfOrNull { it.end }?.let { (now-it)/60_000 }
+                RuleKind.Interval -> foregroundStart?.let { entry -> sessions.filter { it.appId == appId && it.end <= entry }.maxOfOrNull { it.end }?.let { (entry-it)/60_000 } }
                 else -> null
             }
             rule.id to Counter(value, reliableLive && rule.kind == RuleKind.Session.name)
