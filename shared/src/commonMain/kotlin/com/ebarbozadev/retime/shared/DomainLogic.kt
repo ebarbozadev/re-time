@@ -82,45 +82,77 @@ fun unionMillis(spans: List<TimeSpan>): Long {
 data class SessionSlice(val app: String, val start: Long, val end: Long)
 data class TimelineObservation(val sessions: List<SessionSlice>, val opens: Map<String, Int>, val unlocks: Int?)
 
-/** Observed events only. A clipped carry-in session is not a new opening. */
+/** Estimated app-level sessions. Brief same-package Activity handoffs are joined only
+ * when there is no intervening other-app resume, screen-off, lock or reset.
+ * A carry-in is not a new opening. Zero-length lifecycle churn is not counted.
+ * The 1s grace is a documented approximation, not a measurement of actual launches.
+ */
 fun reconstructTimeline(events: List<UsageEventSample>, start: Long, end: Long, excluded: Set<String> = emptySet()): TimelineObservation {
     require(end >= start)
-    val active = mutableSetOf<Pair<String, String>>()
-    val begins = mutableMapOf<String, Long>()
-    val sessions = mutableListOf<SessionSlice>()
-    val opens = mutableMapOf<String, Int>()
-    var interactive: Boolean? = null
-    var locked: Boolean? = null
-    var unlocks = 0
-    var lockEvidence = false
-    fun eligible() = if (interactive == false || locked == true) emptySet() else active.map { it.first }.toSet()
-    fun reconcile(at: Long, countOpen: Boolean) {
-        val after = eligible()
-        (begins.keys.toSet() - after).forEach { app ->
-            val from = maxOf(start, begins.remove(app) ?: at)
-            val to = minOf(end, at)
-            if (to > from) sessions.add(SessionSlice(app, from, to))
+    data class Entry(val at:Long,val opening:Boolean)
+    data class Closed(val start:Long,val end:Long,val opening:Boolean)
+    val active=mutableSetOf<Pair<String,String>>()
+    val begins=mutableMapOf<String,Entry>()
+    val history=mutableMapOf<String,MutableList<Closed>>()
+    val pending=mutableSetOf<String>()
+    var interactive:Boolean?=null
+    var locked:Boolean?=null
+    var unlocks=0
+    var lockEvidence=false
+    fun eligible()=if(interactive==false || locked==true) emptySet() else active.map { it.first }.filter { it !in excluded }.toSet()
+    fun reconcile(at:Long, countOpen:Boolean, allowMerge:Boolean) {
+        val after=eligible()
+        (begins.keys.toSet()-after).forEach { app ->
+            val entry=begins.remove(app) ?: return@forEach
+            if(at>entry.at) {
+                history.getOrPut(app){mutableListOf()}.add(Closed(entry.at,at,entry.opening))
+                if(allowMerge && active.none { it.first!=app }) pending.add(app) else pending.remove(app)
+            }
         }
-        (after - begins.keys).forEach { app ->
-            begins[app] = at
-            if (countOpen && at in start until end) opens[app] = (opens[app] ?: 0) + 1
+        (after-begins.keys).forEach { app ->
+            val rows=history[app]
+            val previous=rows?.lastOrNull()
+            if(allowMerge && app in pending && rows!=null && previous!=null && at-previous.end in 0L..1000L) {
+                rows.removeAt(rows.lastIndex)
+                begins[app]=Entry(previous.start,previous.opening)
+            } else begins[app]=Entry(at,countOpen)
+            pending.remove(app)
         }
     }
-    events.asSequence().filter { it.at < end }.sortedBy { it.at }.forEach { event ->
-        when (event.kind) {
-            UsageEventKind.Resume -> if (event.appId.isNotBlank() && event.appId !in excluded) active.add(event.appId to event.activity) else Unit
+    events.asSequence().filter { it.at<end }.sortedBy { it.at }.forEach { event ->
+        val boundary=event.kind in setOf(UsageEventKind.ScreenOff,UsageEventKind.Lock,UsageEventKind.Reset)
+        if(boundary) pending.clear()
+        when(event.kind) {
+            UsageEventKind.Resume -> if(event.appId.isNotBlank()) {
+                pending.removeAll { it!=event.appId }
+                active.add(event.appId to event.activity)
+            }
             UsageEventKind.Pause -> active.remove(event.appId to event.activity)
-            UsageEventKind.ScreenOn -> interactive = true
-            UsageEventKind.ScreenOff -> { interactive = false; active.clear() }
-            UsageEventKind.Lock -> { locked = true; active.clear(); if (event.at >= start) lockEvidence = true }
-            UsageEventKind.Unlock -> { locked = false; if (event.at >= start) { unlocks++; lockEvidence = true } }
-            UsageEventKind.Reset -> { active.clear(); interactive = null; locked = null }
+            UsageEventKind.ScreenOn -> interactive=true
+            UsageEventKind.ScreenOff -> {interactive=false;active.clear()}
+            UsageEventKind.Lock -> {locked=true;active.clear();if(event.at>=start) lockEvidence=true}
+            UsageEventKind.Unlock -> {
+                if(event.at>=start) {if(locked!=false) unlocks++;lockEvidence=true}
+                locked=false
+            }
+            UsageEventKind.Reset -> {active.clear();interactive=null;locked=null}
         }
-        reconcile(event.at, event.kind == UsageEventKind.Resume)
+        reconcile(event.at,event.kind==UsageEventKind.Resume,!boundary)
     }
     active.clear()
-    reconcile(end, false)
-    return TimelineObservation(sessions.sortedBy { it.start }, opens, unlocks.takeIf { lockEvidence })
+    reconcile(end,false,false)
+    val sessions=mutableListOf<SessionSlice>()
+    val opens=mutableMapOf<String,Int>()
+    history.forEach { (app,rows)->
+        rows.forEach { row ->
+            val from=maxOf(start,row.start);val to=minOf(end,row.end)
+            if(to>from) {
+                sessions.add(SessionSlice(app,from,to))
+                if(row.opening && row.start in start until end) opens[app]=(opens[app] ?: 0)+1
+            }
+        }
+    }
+    return TimelineObservation(sessions.sortedBy { it.start },opens,unlocks.takeIf { lockEvidence })
 }
 
 /** Percent change requires comparable, positive baseline; no fabricated denominator. */

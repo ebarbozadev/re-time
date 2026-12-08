@@ -54,7 +54,7 @@ internal object DeviceCapabilities {
             val info = item.activityInfo.applicationInfo
             val id = info.packageName
             val system = info.flags and (ApplicationInfo.FLAG_SYSTEM or ApplicationInfo.FLAG_UPDATED_SYSTEM_APP) != 0
-            CatalogApp(id,item.loadLabel(pm).toString(),!system && id != context.packageName && id !in home && id !in dialers && id != settings && id != sms)
+            CatalogApp(id,item.loadLabel(pm).toString(),!system && id != context.packageName && id !in home && id !in dialers && id != settings && id != sms,system || id==context.packageName || id in home || id==settings)
         }.sortedBy { it.name.lowercase() }
     }
 

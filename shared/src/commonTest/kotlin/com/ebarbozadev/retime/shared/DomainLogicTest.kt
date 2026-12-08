@@ -70,4 +70,42 @@ class DomainLogicTest {
         kotlin.test.assertEquals(2L,input.counters["i"]?.value)
         kotlin.test.assertNull(state.currentRuleInput("A").counters["i"]?.value)
     }
+
+    @Test fun samePackageActivityHandoffsDoNotInflateOpenings() {
+        val events=listOf(
+            UsageEventSample(0,UsageEventKind.Resume,"A","first"),
+            UsageEventSample(2_000,UsageEventKind.Pause,"A","first"),
+            UsageEventSample(2_080,UsageEventKind.Resume,"A","second"),
+            UsageEventSample(2_090,UsageEventKind.Pause,"A","first"),
+            UsageEventSample(4_000,UsageEventKind.Pause,"A","second"))
+        val result=reconstructTimeline(events,0,5_000)
+        assertEquals(listOf(SessionSlice("A",0,4_000)),result.sessions)
+        assertEquals(1,result.opens["A"])
+    }
+    @Test fun otherAppAndLockPreventJoining() {
+        val events=listOf(
+            UsageEventSample(0,UsageEventKind.Resume,"A","a"),
+            UsageEventSample(2000,UsageEventKind.Pause,"A","a"),
+            UsageEventSample(2010,UsageEventKind.Resume,"B","b"),
+            UsageEventSample(2040,UsageEventKind.Pause,"B","b"),
+            UsageEventSample(2050,UsageEventKind.Resume,"A","a"),
+            UsageEventSample(3000,UsageEventKind.Lock),
+            UsageEventSample(3010,UsageEventKind.Unlock),
+            UsageEventSample(3020,UsageEventKind.Unlock),
+            UsageEventSample(3050,UsageEventKind.Resume,"A","a"))
+        val result=reconstructTimeline(events,0,5000,setOf("B"))
+        assertEquals(3,result.opens["A"])
+        assertEquals(3,result.sessions.size)
+        assertEquals(1,result.unlocks)
+    }
+    @Test fun zeroDurationDoesNotCountAsOpening() {
+        val result=reconstructTimeline(listOf(UsageEventSample(0,UsageEventKind.Resume,"A"),UsageEventSample(0,UsageEventKind.Pause,"A")),0,100)
+        assertTrue(result.opens.isEmpty())
+        assertTrue(result.sessions.isEmpty())
+    }
+    @Test fun carryInHandoffRemainsOneContinuingSession() {
+        val result=reconstructTimeline(listOf(UsageEventSample(-200,UsageEventKind.Resume,"A","a"),UsageEventSample(20,UsageEventKind.Pause,"A","a"),UsageEventSample(30,UsageEventKind.Resume,"A","b")),0,100)
+        assertEquals(SessionSlice("A",0,100),result.sessions.single())
+        assertTrue(result.opens.isEmpty())
+    }
 }

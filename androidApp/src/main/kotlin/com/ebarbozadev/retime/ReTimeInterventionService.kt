@@ -113,9 +113,10 @@ class ReTimeInterventionService : AccessibilityService() {
         val weekStart=dayStart.minusDays((now.dayOfWeek.value-1).toLong())
         val days=dao.days(14)
         val keys=days.map { it.key }
+        val timelineV2=dao.timelineV2Keys().map { it.removePrefix("timeline.v2:") }.toSet()
         val state=ProductState(
             access=UsageAccess.Authorized,interventionReady=true,interventionConsent=true,catalog=catalog,settings=settings,rules=rules,
-            profiles=dao.profiles(),days=days,apps=if(keys.isEmpty()) emptyList() else dao.appDays(keys),
+            profiles=dao.profiles(),days=days,apps=if(keys.isEmpty()) emptyList() else dao.appDays(keys).map { if(it.dayKey in timelineV2) it else it.copy(openings=null) },
             sessions=if(keys.isEmpty()) emptyList() else dao.sessions(keys),extensions=dao.extensions(dayStart.minusDays(1).toInstant().toEpochMilli()),
             date=now.toLocalDate().toString(),zone=now.zone.id,now=now.toInstant().toEpochMilli(),weekday=now.dayOfWeek.value-1,
             minute=now.hour*60+now.minute,currentDayStart=dayStart.toInstant().toEpochMilli(),weekStart=weekStart.toInstant().toEpochMilli()

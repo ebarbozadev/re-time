@@ -56,6 +56,8 @@ abstract class ReTimeDao {
     @Query("SELECT * FROM notifications WHERE at >= :start ORDER BY at DESC") abstract suspend fun notifications(start: Long): List<NotificationRecord>
     @Query("SELECT * FROM extensions WHERE grantedAt >= :start ORDER BY grantedAt DESC") abstract suspend fun extensions(start: Long): List<ExtensionRecord>
     @Query("SELECT * FROM interventions ORDER BY at DESC LIMIT 50") abstract suspend fun interventions(): List<InterventionRecord>
+    @Query("SELECT `key` FROM meta WHERE `key` LIKE 'timeline.v2:%'") abstract suspend fun timelineV2Keys(): List<String>
+    @Query("DELETE FROM meta WHERE `key` LIKE 'timeline.v2:%'") abstract suspend fun clearTimelineVersionKeys()
     @Query("SELECT value FROM meta WHERE `key` = :key") abstract suspend fun meta(key: String): String?
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun saveDay(row: DayRecord)
     @Insert(onConflict = OnConflictStrategy.REPLACE) abstract suspend fun saveAppDays(rows: List<AppDayRecord>)
@@ -99,6 +101,7 @@ abstract class ReTimeDao {
         deleteAppDays(day.key)
         deleteSessions(day.key)
         saveDay(day)
+        putMeta(MetaRecord("timeline.v2:"+day.key,"true"))
         if (apps.isNotEmpty()) saveAppDays(apps)
         if (slices.isNotEmpty()) saveSessions(slices.map { slice ->
             labels[Triple(slice.appId,slice.start,slice.end)]?.let { slice.copy(classification=it.classification) } ?: slice
@@ -121,7 +124,7 @@ abstract class ReTimeDao {
     @Transaction
     open suspend fun removeHistory(cutoff: Long) {
         putMeta(MetaRecord("deleteBefore", maxOf(cutoff,meta("deleteBefore")?.toLongOrNull() ?: 0L).toString()))
-        clearDays(); clearAppDays(); clearSessions(); clearNotifications(); clearExtensions(); clearInterventions()
+        clearDays(); clearAppDays(); clearSessions(); clearNotifications(); clearExtensions(); clearInterventions(); clearTimelineVersionKeys()
     }
     @Transaction
     open suspend fun removeRule(id: String) { deleteRuleExtensions(id); deleteRule(id) }

@@ -24,7 +24,8 @@ internal class ProductRepository(private val context: Context) {
         }
         val days = dao.days(90)
         val keys = days.map { it.key }
-        val appRows = if(keys.isEmpty()) emptyList() else dao.appDays(keys)
+        val timelineV2=dao.timelineV2Keys().map { it.removePrefix("timeline.v2:") }.toSet()
+        val appRows = if(keys.isEmpty()) emptyList() else dao.appDays(keys).map { if(it.dayKey in timelineV2) it else it.copy(openings=null) }
         val sessions = if(keys.isEmpty()) emptyList() else dao.sessions(keys)
         val start = now.toLocalDate().atStartOfDay(now.zone)
         val week = start.minusDays((now.dayOfWeek.value-1).toLong())
@@ -43,7 +44,7 @@ internal class ProductRepository(private val context: Context) {
             zone=now.zone.id,now=now.toInstant().toEpochMilli(),weekday=now.dayOfWeek.value-1,
             minute=now.hour*60+now.minute,currentDayStart=start.toInstant().toEpochMilli(),weekStart=week.toInstant().toEpochMilli(),
             recentWeekStart=start.minusDays(6).toInstant().toEpochMilli(),recentMonthStart=start.minusDays(29).toInstant().toEpochMilli(),
-            catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=dao.settings(),rules=dao.rules(),
+            catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=dao.settings(),rules=dao.rules(),timelineV2Days=timelineV2,
             profiles=dao.profiles(),goals=dao.goals(),notifications=notifications,
             extensions=dao.extensions(start.minusDays(1).toInstant().toEpochMilli()),interventions=interventions,
             timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },

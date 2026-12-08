@@ -72,7 +72,7 @@ internal class AndroidUsageImporter(private val context: Context, private val da
                 val name = names.getOrPut(id) {
                     runCatching { context.packageManager.getApplicationLabel(context.packageManager.getApplicationInfo(id,0)).toString() }.getOrDefault(id)
                 }
-                AppDayRecord(key,id,name,slices.sumOf { it.end-it.start },timeline.opens[id])
+                AppDayRecord(key,id,name,slices.sumOf { it.end-it.start },timeline.opens[id] ?: 0)
             }
             val record = DayRecord(key,day.toLocalDate().toString(),now.zone.id,
                 day.format(DateTimeFormatter.ofPattern("EEE, d 'de' MMM",locale)),dayStart,dayEnd,from,until,total,timeline.unlocks,
