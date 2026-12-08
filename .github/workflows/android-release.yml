@@ -28,7 +28,6 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     env:
-      RETIME_KEYSTORE_PATH: ${{ runner.temp }}/retime-upload.jks
       RETIME_STORE_PASSWORD: ${{ secrets.RETIME_STORE_PASSWORD }}
       RETIME_KEY_ALIAS: ${{ secrets.RETIME_KEY_ALIAS }}
       RETIME_KEY_PASSWORD: ${{ secrets.RETIME_KEY_PASSWORD }}
@@ -53,7 +52,9 @@ jobs:
             fi
           done
           umask 077
-          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RETIME_KEYSTORE_PATH"
+          keystore_path="$RUNNER_TEMP/retime-upload.jks"
+          echo "RETIME_KEYSTORE_PATH=$keystore_path" >> "$GITHUB_ENV"
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$keystore_path"
       - name: Verify Gradle wrapper
         run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
