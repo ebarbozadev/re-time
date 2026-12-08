@@ -96,6 +96,7 @@ internal object BackupFiles {
     }
     suspend fun writeCsv(dao: ReTimeDao,out: OutputStream) {
         val days=dao.days(36500)
+        val revised=dao.timelineV2Keys().map { it.removePrefix("timeline.v2:") }.toSet()
         // This explicitly exports observed per-app durations, not a complete device-screen metric.
         fun quote(value: String): String {
             val safe=if(value.firstOrNull() in listOf('=','+','-','@','\t','\r')) "'" + value else value
@@ -107,7 +108,7 @@ internal object BackupFiles {
                 val byKey=chunk.associateBy { it.key }
                 dao.appDays(chunk.map { it.key }).sortedBy { it.dayKey }.forEach { row ->
                     val day=byKey[row.dayKey] ?: return@forEach
-                    writer.appendLine(listOf(quote(day.date),quote(day.zone),quote(row.name),row.millis.toString(),row.openings?.toString().orEmpty(),"estimada").joinToString(","))
+                    writer.appendLine(listOf(quote(day.date),quote(day.zone),quote(row.name),row.millis.toString(),if(row.dayKey in revised) row.openings?.toString().orEmpty() else "",if(row.dayKey in revised)"estimada_v2" else "estimada_anterior").joinToString(","))
                 }
             }
         }

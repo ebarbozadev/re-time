@@ -4,6 +4,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.draw.clip
@@ -78,6 +79,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var appFilter by remember { mutableStateOf("Utilizados") }
     var appSort by remember { mutableStateOf("Uso") }
     var info by remember { mutableStateOf<Pair<String,String>?>(null) }
+    var permissionGuide by remember { mutableStateOf("") }
     val haptic=LocalHapticFeedback.current
     var selected by remember { mutableStateOf<String?>(null) }
     var search by remember { mutableStateOf("") }
@@ -101,7 +103,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
 
     ReTimeTheme(s.theme) {
         if(s.date.isBlank()) {
-            Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Box(contentAlignment=Alignment.Center) { CircularProgressIndicator() } }
+            Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Box(contentAlignment=Alignment.Center) { if(s.error==null) CircularProgressIndicator() else Column(horizontalAlignment=Alignment.CenterHorizontally){Text("Não foi possível carregar");TextButton(onClick=actions.refresh){Text("Tentar novamente")}} } }
             return@ReTimeTheme
         }
         if(s.onboardingStep<9) {
@@ -238,7 +240,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     }
                                 }
                                 Page.Control -> {
-                                    val connected=s.interventionConsent && s.interventionReady
+                                    val connected=s.interventionConsent && s.interventionReady && s.access==UsageAccess.Authorized
                                     val configure={if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent"}
                                     if(controlSection.isEmpty()) {
                                         ControlHero { haptic.performHapticFeedback(HapticFeedbackType.LongPress);newRule() }
@@ -331,10 +333,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                             SettingAction("Sobre","Re:Time e integridade dos dados",Glyph.Info) { settingsSection="Sobre" }
                                         }
                                         "Permissões" -> {
-                                            SettingAction("Acesso aos dados de uso",if(s.access==UsageAccess.Authorized) "Autorizado" else "Não autorizado",Glyph.Shield,true,actions.usageSettings)
+                                            SettingAction("Acesso aos dados de uso",if(s.access==UsageAccess.Authorized) "Autorizado" else "Não autorizado",Glyph.Shield,true,{permissionGuide="usage"})
                                             ToggleRow("Atualizar em segundo plano",s.backgroundMonitoring,onChange=actions.setBackgroundMonitoring)
                                             Small("Atualização local a cada 30 minutos, sujeita ao Android.")
-                                            SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Aguardando conexão" else "Não autorizado",Glyph.Bell,true,actions.notificationSettings)
+                                            SettingAction("Acesso às notificações",if(s.listenerConnected&&s.notificationsAllowed) "Conectado" else if(s.notificationsAllowed) "Aguardando conexão" else "Não autorizado",Glyph.Bell,true,{permissionGuide="notifications"})
                                             ToggleRow("Consentir intervenções",s.interventionConsent) { if(it) confirm="consent" else actions.setInterventionConsent(false) }
                                             Small("O serviço observa somente o aplicativo ativo, sem ler mensagens ou conteúdo da tela.")
                                             SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado",Glyph.Bolt,true) { if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent" }
@@ -394,6 +396,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 }
             }
         }
+        if(permissionGuide.isNotEmpty()) EditorialDialog(onDismissRequest={permissionGuide=""},title={Text(if(permissionGuide=="usage")"Conheça seu tempo" else "Contagem de notificações")},text={Text(if(permissionGuide=="usage")"O acesso aos dados de uso permite importar duração e frequência de aplicativos, sem ler seu conteúdo. Selecione Re:Time nos ajustes do Android. Ao retornar, a autorização será verificada." else "A autorização permite contar notificações recebidas a partir da conexão do serviço. O Re:Time não armazena conteúdo, remetente ou texto das notificações.")},confirmButton={Button(onClick={val current=permissionGuide;permissionGuide="";if(current=="usage")actions.usageSettings() else actions.notificationSettings()}){Text("Abrir ajustes")}},dismissButton={TextButton(onClick={permissionGuide=""}){Text("Agora não")}})
         info?.let { note -> EditorialDialog(onDismissRequest={info=null},title={Text(note.first)},text={Text(note.second)},confirmButton={Button(onClick={info=null}){Text("Entendi")}},dismissButton={}) }
         ruleDraft?.let { draft -> GuidedRuleEditor(draft,s,{ruleDraft=null},{ rows -> actions.saveRules(rows);ruleDraft=null },{ id -> actions.deleteRule(id);ruleDraft=null }) }
         profileDraft?.let { GuidedProfileEditor(it,s,{profileDraft=null},{profile,ids->actions.saveProfileRules(profile,ids);profileDraft=null},{id->actions.deleteProfile(id);profileDraft=null}) }
@@ -440,7 +443,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
 }
 @Composable private fun ProgressLine(fraction: Float) {
     val color=MaterialTheme.colorScheme.primary
-    val animated by animateFloatAsState(fraction.coerceIn(0f,1f),label="progress")
+    val animated by animateFloatAsState(fraction.coerceIn(0f,1f),animationSpec=tween(MotionSpec.GraphPeriod),label="progress")
     Box(Modifier.fillMaxWidth().height(6.dp).background(MaterialTheme.colorScheme.outline,RoundedCornerShape(4.dp))) {
         Box(Modifier.fillMaxWidth(animated).fillMaxHeight().background(color,RoundedCornerShape(4.dp)))
     }
@@ -480,6 +483,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val divider=MaterialTheme.colorScheme.outline
     val description=labels.zip(values).joinToString("; ") { (l,v)->l+": "+elapsed(v) }
     var picked by remember(values,labels) { mutableIntStateOf(-1) }
+    var rendered by remember(values,labels) { mutableStateOf(false) }
+    LaunchedEffect(values,labels) { rendered=true }
+    val growth by animateFloatAsState(if(rendered)1f else 0f,animationSpec=tween(MotionSpec.GraphLoad),label="bars")
     val haptic=LocalHapticFeedback.current
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Column(Modifier.height(138.dp),verticalArrangement=Arrangement.SpaceBetween) {
@@ -490,7 +496,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 for(i in 0..2) { val y=size.height*i/2;drawLine(divider,Offset(0f,y),Offset(size.width,y),1.dp.toPx()) }
                 val step=size.width/values.size
                 values.forEachIndexed { i,v-> if(v!=null&&v>0) {
-                    val h=(size.height*v.toFloat()/max).coerceAtLeast(2.dp.toPx()).coerceAtMost(size.height)
+                    val h=(size.height*v.toFloat()/max*growth).coerceIn(0f,size.height)
                     drawRoundRect(if(picked<0||picked==i) blue else blue.copy(alpha=.35f),Offset(i*step+step*.22f,size.height-h),Size(step*.56f,h),CornerRadius(3.dp.toPx()))
                 } }
             }
@@ -511,8 +517,8 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val config=s.settingsFor(id)
     val row=s.todayApps.firstOrNull { it.appId==id }
     val eligible=s.catalog.any { it.id==id&&it.canControl }
-    var category by remember(config) { mutableStateOf(config.category) }
-    var classification by remember(config) { mutableStateOf(config.classification) }
+    var category by remember(config) { mutableStateOf(s.categories.firstOrNull { it.equals(taxonomyName(config.category),true) } ?: config.category) }
+    var classification by remember(config) { mutableStateOf(s.classifications.firstOrNull { it.equals(taxonomyName(config.classification),true) } ?: config.classification) }
     var monitor by remember(config) { mutableStateOf(config.excludeMonitoring) }
     var control by remember(config) { mutableStateOf(config.excludeControl) }
     var productivity by remember(config) { mutableStateOf(config.excludeProductivity) }
@@ -526,7 +532,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
     if(section=="Atividade") {
     BigMetric(elapsed(row?.millis),"Uso observado hoje")
-    val validTimeline=s.today?.key in s.timelineV2Days
+    val validTimeline=s.today?.key?.let { it in s.timelineV2Days }==true
     val appSessions=s.todaySessions.filter { it.appId==id && validTimeline }
     val appNotifications=s.notifications.count { it.appId==id && it.at>=s.currentDayStart && it.at<=s.now }
     Small("Aberturas estimadas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+(if(appSessions.isNotEmpty()) appSessions.size.toString() else "—"))
@@ -556,6 +562,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     ToggleRow("Excluir do monitoramento",monitor){monitor=it}
     ToggleRow("Excluir do controle",control){control=it}
     ToggleRow("Excluir da produtividade",productivity){productivity=it}
+    if(category!=config.category && s.rules.any { it.group && it.target==category && it.enabled }) InfoNote("Ao salvar, as regras coletivas ativas dessa categoria também poderão ser aplicadas a este app.",true)
     Button(onClick={a.saveApp(config.copy(category=category,classification=classification,excludeMonitoring=monitor,excludeControl=control,excludeProductivity=productivity))},
         enabled=!s.loading,shape=Shape) { Text("Salvar organização") }
     Small("A organização é independente das regras. As próximas importações aplicam a exclusão; histórico arquivado não é alterado automaticamente.")

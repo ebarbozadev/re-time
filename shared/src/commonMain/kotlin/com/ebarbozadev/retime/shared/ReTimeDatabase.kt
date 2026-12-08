@@ -164,13 +164,13 @@ abstract class ReTimeDao {
             val target=if(change.operation==TaxonomyOperation.Delete) "" else if(change.operation==TaxonomyOperation.Merge)
                 current.first { it.equals(taxonomyName(change.target),true) && it!=change.source } else taxonomyName(change.target)
             if(category && change.operation==TaxonomyOperation.Delete)
-                require(allRules.none { it.group && it.target.equals(change.source,true) } && allGoals.none { taxonomyName(it.category).equals(change.source,true) })
+                require(allRules.none { it.group && taxonomyName(it.target).equals(change.source,true) } && allGoals.none { taxonomyName(it.category).equals(change.source,true) })
             configs.filter { taxonomyName(if(category) it.category else it.classification).equals(change.source,true) }.forEach {
                 saveSettings(if(category) it.copy(category=target) else it.copy(classification=target))
             }
             if(category && change.operation!=TaxonomyOperation.Delete) {
                 val merge=change.operation==TaxonomyOperation.Merge
-                allRules.filter { it.group && (taxonomyName(it.target).equals(change.source,true) || merge && it.target==target) }.forEach {
+                allRules.filter { it.group && (taxonomyName(it.target).equals(change.source,true) || merge && taxonomyName(it.target).equals(target,true)) }.forEach {
                     saveRule(it.copy(target=target,enabled=it.enabled && !merge));deleteRuleExtensions(it.id)
                 }
                 allGoals.filter { taxonomyName(it.category).equals(change.source,true) }.forEach { saveGoal(it.copy(category=target)) }

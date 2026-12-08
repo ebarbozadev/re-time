@@ -62,3 +62,20 @@ Código atualizado a partir das quatro novas pranchas de referência. Conferir b
 
 ### V0.2 — redesign da experiência e consolidação do monitoramento
 RT-003/005, RNF-007: componentes expressivos, navegação, calendário civil, filtros, gráficos e seletores, atualização em primeiro plano, ícone Android. Testes adicionais de agregação e comparação. Preservar as funcionalidades e gates de qualidade/privacidade. Build e execução em emulador/Samsung, comparação visual e consumo da atualização automática devem ser verificados; iOS nativo precisa de revisão própria. Sem tag de release.
+
+## Ciclo UX — integração e confiabilidade
+| ID | Estado desta revisão |
+|---|---|
+| UX-001 | Onboarding de nove etapas, progresso local persistente; etapas opcionais e modo sem conta. Validar retomada/erros. |
+| UX-002 | Guia de acesso de uso/notificações e consentimento de intervenção; retorno Android reavalia permissões. Envio de alertas pendente. |
+| UX-003 | Reconstrução de sessões v2 e teste sintético de transições, trocas e bloqueio; validação em Samsung obrigatória. Arquivos antigos preservados com frequência indisponível. |
+| UX-004 | Registro inicial/customizado, seleção/busca, sugestões locais explícitas, criação/renomeação/mescla/exclusão/ordem; cores e ícones customizáveis e backup completo do catálogo pendentes. |
+| UX-005 | Preservada precedência, intervenção segura e limites estimados sem bloqueio rígido; perfil/regra em transação, desativação ao mesclar categorias. Avisos antecipados e política de edição rigorosa a definir/validar. |
+| UX-006 | Estados de acesso, loading, erro, frequência antiga e perfil pendente; auditoria de todos os estados continua. |
+| UX-007/008 | Assistente de quatro etapas, múltiplos apps como regras individuais, categorias coletivas, seletores de hora/minuto/duração/dias, revisão. |
+| UX-009 | Perfis com associação explícita, status, horário, regras simultâneas; regras desassociadas/desativadas; testes em hardware pendentes. |
+| UX-010 | Tokens de duração, animação de métricas, barras e onboarding; transições completas, gestos, redução de movimento e esqueletos pendentes. |
+| UX-011/012/016 | Detalhes Atividade/Controle/Organização, filtros de usados/instalados/excluídos/sistema e gráficos existentes tocáveis. Drilldown completo e precisão pendentes. |
+| UX-013/014 | Modo offline e backup criptografado de configurações preservados. Login real e recuperação de histórico em nuvem requerem provedor, credenciais, arquitetura e autorização; não simulados. |
+| UX-015/017/018/019/020 | Acessibilidade, idiomas, notificações inteligentes, personalização avançada e temas continuam no backlog; validação de dispositivos contínua. |
+Nenhum gate de hardware encerrado. Não marcar release V0.2 concluída.

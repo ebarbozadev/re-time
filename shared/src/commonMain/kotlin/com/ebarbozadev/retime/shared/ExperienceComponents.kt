@@ -1,6 +1,7 @@
 package com.ebarbozadev.retime.shared
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -58,7 +59,7 @@ private val HeroDeep=Color(0xFF243D9F)
             Text(label,Modifier.weight(1f),fontSize=14.sp,fontWeight=FontWeight.Medium,color=Color(0xFFE7EDFF))
             IconButton(onClick=onInfo) { GlyphIcon(Glyph.Info,Color.White,20) }
         }
-        Crossfade(targetState=value,label="usageMetric") { amount ->
+        Crossfade(targetState=value,animationSpec=tween(MotionSpec.Metric),label="usageMetric") { amount ->
             Text(amount?.let(::formatUsageDuration) ?: "—",color=Color.White,
                 style=MaterialTheme.typography.displayLarge.copy(fontFeatureSettings="tnum"),fontWeight=FontWeight.Bold)
         }

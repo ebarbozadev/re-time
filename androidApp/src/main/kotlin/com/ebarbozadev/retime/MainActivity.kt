@@ -129,7 +129,7 @@ class MainActivity : ComponentActivity() {
         } },
         saveApp={ row -> mutate {
             val configs=repo.dao.settings()
-            val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category })
+            val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category }+repo.dao.rules().filter { it.group }.map { it.target }+repo.dao.goals().map { it.category })
             val classes=taxonomyRegistry(repo.dao.meta("taxonomy.classifications"),defaultClassifications,configs.map { it.classification })
             require(row.category.isBlank() || row.category in categories)
             require(row.classification.isBlank() || row.classification in classes)
@@ -177,19 +177,23 @@ class MainActivity : ComponentActivity() {
             val existing=repo.dao.settings().associateBy { it.appId }
             val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,existing.values.map { it.category })
             val classifications=taxonomyRegistry(repo.dao.meta("taxonomy.classifications"),defaultClassifications,existing.values.map { it.classification })
-            DeviceCapabilities.catalog(applicationContext).forEach { app ->
-                val suggestion=suggestOrganization(app.id,app.system) ?: return@forEach
+            val activeCategories=repo.dao.rules().filter { it.group && it.enabled }.map { it.target }.toSet()
+            DeviceCapabilities.catalog(applicationContext).filterNot { it.system }.forEach { app ->
+                val suggestion=suggestOrganization(app.id) ?: return@forEach
                 val current=existing[app.id] ?: AppSettingsRecord(app.id)
                 val category=categories.firstOrNull { it.equals(suggestion.category,true) }.orEmpty()
                 val classification=classifications.firstOrNull { it.equals(suggestion.classification,true) }.orEmpty()
-                if(current.category.isBlank() && category.isNotBlank()) repo.dao.saveSettings(current.copy(category=category,classification=current.classification.ifBlank { classification }))
+                if(current.category.isBlank() && category.isNotBlank() && category !in activeCategories) repo.dao.saveSettings(current.copy(category=category,classification=current.classification.ifBlank { classification }))
             }
         } },
         changeTaxonomy={ change -> mutate { repo.dao.updateTaxonomy(change) } },
         saveRules={ rows -> mutate {
             require(rows.isNotEmpty() && rows.size<=200 && rows.all { BackupFiles.validRule(it) })
             val catalog=DeviceCapabilities.catalog(applicationContext)
-            require(rows.all { rule -> rule.group || catalog.any { it.id==rule.target && it.canControl } })
+            val configs=repo.dao.settings()
+            val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category }+repo.dao.rules().filter { it.group }.map { it.target }+repo.dao.goals().map { it.category })
+            val profiles=repo.dao.profiles().map { it.id }.toSet()
+            require(rows.all { rule -> (rule.profile.isBlank()||rule.profile in profiles) && (if(rule.group) rule.target in categories else catalog.any { it.id==rule.target && it.canControl }) })
             require(rows.map { it.target to it.group }.distinct().size==rows.size)
             repo.dao.saveRuleBatch(rows.map { it.copy(id=id(it.id)) })
         } },

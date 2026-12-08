@@ -53,3 +53,10 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - Informação técnica em diálogos e submenus sem remover consentimentos ou ocultar a natureza estimada dos dados; cálculo de comparações com janelas observadas equivalentes, uso noturno total, sem números demonstrativos.
 - Atualização automática ao retornar e a cada 90s em primeiro plano com autorização; gráficos interativos, animação de indicadores, seletores de duração e feedback tátil. Banco/engine não alterados.
 - Testes de cálculo e smoke script adaptados. Build, screenshots e aceite da revisão dependem do CI e do dispositivo; iOS SwiftUI ainda não atualizado. 
+
+## Ciclo UX — produto integrado (07/12/2026)
+- Agrupamento de sessões v2: transições internas do mesmo app com intervalo até 1s são aproximadas como uma sessão se não houver troca de app/bloqueio/reset. Entradas de duração nula e desbloqueios duplicados não contam. Frequência histórica anterior omitida em detalhes e CSV, sem apagar dados arquivados; dias em andamento reimportados quando disponíveis. Não equivale a abertura real certificada; medir contra referência no Samsung.
+- Onboarding local de nove etapas com retomada, objetivo, guia de permissão, importação, organização explícita, tema, meta opcional, continuidade sem conta e painel.
+- Categorias/classificações gerenciadas com lista inicial, seleção, busca, sugestões explícitas, renomeação, mescla, remoção protegida e reordenação; alterações de categoria não apagam histórico. Mescla desativa regras afetadas para revisão; sem cores/ícones personalizados definitivos.
+- Filtros de apps, detalhe dividido, central de diagnóstico, assistente de regra em 4 etapas, horários por seletores, associação de regras a perfis e proteção contra reativação inesperada ao desassociar.
+- MotionSpec e animações parciais, testes sintéticos e smoke script atualizados. Sem provedor de autenticação ou sincronização; backup segue local e somente de configurações. iOS nativo não atualizado. Gates e CI permanecem obrigatórios.

@@ -1,6 +1,7 @@
 package com.ebarbozadev.retime.shared
 
 import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -26,7 +27,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
     val titles=listOf("Seu tempo, suas escolhas.","O que você deseja melhorar?","Seus dados são seus.","Conheça seu tempo.","Importar sua atividade","Organize seus aplicativos","Do seu jeito","Proteja seus dados","Seu painel está pronto")
     var firstGoal by remember { mutableStateOf(false) }
     var goalMinutes by remember { mutableStateOf("120") }
-    var goalSaved by remember { mutableStateOf(false) }
+    var goalSaved by remember { mutableStateOf(s.goals.any { it.name=="Tempo de uso" && it.category.isBlank() }) }
     Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(22.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -38,7 +39,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
                 IconTile(when(step){0->Glyph.Chart;1->Glyph.Target;2->Glyph.Lock;3->Glyph.Shield;4->Glyph.Chart;5->Glyph.Layers;6->Glyph.Sun;7->Glyph.Lock;else->Glyph.Home})
                 Text(titles[step],style=MaterialTheme.typography.headlineLarge)
-                Crossfade(step,label="onboarding") { page ->
+                Crossfade(step,animationSpec=tween(MotionSpec.Onboarding),label="onboarding") { page ->
                     Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                         when(page) {
                             0 -> {
@@ -71,8 +72,11 @@ private val GuidedShape=RoundedCornerShape(16.dp)
                                 s.error?.let { Small(it) }
                             }
                             5 -> {
-                                Small("Sugestões locais para apps conhecidos. Você decide se quer aplicá-las. Configurações existentes são preservadas.")
-                                val candidates=s.catalog.filter { app -> !app.system && s.settingsFor(app.id).category.isBlank() && suggestOrganization(app.id)!=null }
+                                Small("Sugestões locais para apps conhecidos. Você decide se quer aplicá-las. Configurações existentes são preservadas. Categorias com regras coletivas ativas não são atribuídas automaticamente.")
+                                val candidates=s.catalog.filter { app ->
+                                    val suggestion=suggestOrganization(app.id)
+                                    !app.system && s.settingsFor(app.id).category.isBlank() && suggestion!=null && suggestion.category in s.categories && s.rules.none { it.enabled&&it.group&&it.target==suggestion.category }
+                                }
                                 candidates.take(8).forEach { app ->
                                     val suggestion=suggestOrganization(app.id)!!
                                     Panel(app.name,suggestion.category+" · "+suggestion.classification)
@@ -167,7 +171,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
         val count=s.settings.count { (if(category)it.category else it.classification).equals(name,true) }
         ExperienceCard {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically) {
-                IconTile(if(category)Glyph.Layers else Glyph.Target)
+                IconTile(if(category)categoryGlyph(name) else Glyph.Target)
                 Column(Modifier.weight(1f).padding(start=10.dp)){Text(name,fontWeight=FontWeight.SemiBold);Small(count.toString()+" aplicativo(s)")}
                 TextButton(onClick={edit(TaxonomyOperation.Rename,name)}){Text("Editar")}
             }
@@ -182,7 +186,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
     }
     draft?.let { change ->
         val action=change.copy(target=target)
-        val protected=category&&change.operation==TaxonomyOperation.Delete&&(s.rules.any { it.group&&it.target==change.source }||s.goals.any { it.category==change.source })
+        val protected=category&&change.operation==TaxonomyOperation.Delete&&(s.rules.any { it.group&&taxonomyName(it.target).equals(change.source,true) }||s.goals.any { taxonomyName(it.category).equals(change.source,true) })
         EditorialDialog(onDismissRequest={draft=null},title={Text(when(change.operation){TaxonomyOperation.Create->"Criar";TaxonomyOperation.Rename->"Renomear";TaxonomyOperation.Merge->"Mesclar";else->"Excluir"}+" "+if(category)"categoria" else "classificação")},text={
             Column(verticalArrangement=Arrangement.spacedBy(10.dp)) {
                 if(change.operation in listOf(TaxonomyOperation.Create,TaxonomyOperation.Rename)) EditorialField(target,{target=it.take(60)},label={Text("Nome")},singleLine=true)
@@ -342,3 +346,5 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
     },confirmButton={Button(enabled=valid&&!s.loading,onClick={save(draft.copy(enabled=draft.enabled&&canActivate),selected)}){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
     if(remove) EditorialDialog(onDismissRequest={remove=false},title={Text("Excluir perfil?")},text={Text("As regras associadas serão preservadas e desativadas.")},confirmButton={Button(onClick={delete(original.id)}){Text("Excluir")}},dismissButton={TextButton(onClick={remove=false}){Text("Cancelar")}})
 }
+
+private fun categoryGlyph(name:String)=when(name){"Redes sociais"->Glyph.Profile;"Comunicação"->Glyph.Bell;"Entretenimento"->Glyph.Chart;"Educação"->Glyph.Target;"Produtividade"->Glyph.Rules;"Jogos"->Glyph.Grid;"Finanças"->Glyph.Lock;"Compras"->Glyph.Layers;"Ferramentas","Sistema"->Glyph.Settings;else->Glyph.Layers}
