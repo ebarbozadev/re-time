@@ -1,0 +1,100 @@
+name: Android signed test bundle
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'androidApp/**'
+      - 'shared/**'
+      - '**/*.gradle.kts'
+      - 'gradle.properties'
+      - 'gradle/wrapper/**'
+      - 'distribution/**'
+      - '.github/workflows/android-release.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: retime-release
+  cancel-in-progress: false
+
+jobs:
+  bundle:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.ANDROID_RELEASE_ENABLED == 'true')
+    permissions:
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    env:
+      RETIME_KEYSTORE_PATH: ${{ runner.temp }}/retime-upload.jks
+      RETIME_STORE_PASSWORD: ${{ secrets.RETIME_STORE_PASSWORD }}
+      RETIME_KEY_ALIAS: ${{ secrets.RETIME_KEY_ALIAS }}
+      RETIME_KEY_PASSWORD: ${{ secrets.RETIME_KEY_PASSWORD }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@c5195efecf7bdfc987ee8bae7a71cb8b11521c00 # v4.7.1
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Validate signing configuration
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RETIME_KEYSTORE_BASE64 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in KEYSTORE_BASE64 RETIME_STORE_PASSWORD RETIME_KEY_ALIAS RETIME_KEY_PASSWORD; do
+            if [[ -z "${!name}" ]]; then
+              echo "::error::Configure repository secret $name before generating releases."
+              exit 1
+            fi
+          done
+          umask 077
+          printf '%s' "$KEYSTORE_BASE64" | base64 --decode > "$RETIME_KEYSTORE_PATH"
+      - name: Verify Gradle wrapper
+        run: echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | sha256sum -c -
+      - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd # v4.0.4
+        with:
+          log-accepted-android-sdk-licenses: false
+      - name: Build signed test release and run unit tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
+          # Each new workflow run gets a higher code. Re-runs retain their code.
+          code=$((1000 + GITHUB_RUN_NUMBER))
+          version="0.1.0-internal.$code"
+          echo "RETIME_RELEASE_VERSION=$version" >> "$GITHUB_ENV"
+          ./gradlew --no-daemon :shared:testDebugUnitTest :androidApp:bundleRelease :androidApp:assembleRelease "-PretimeVersionCode=$code" "-PretimeVersionName=$version"
+          mkdir -p artifacts/distribution
+          cp androidApp/build/outputs/apk/release/androidApp-release.apk artifacts/distribution/retime.apk
+          cp androidApp/build/outputs/bundle/release/androidApp-release.aab artifacts/distribution/retime.aab
+          cp distribution/obtainium.json artifacts/distribution/obtainium.json
+          cd artifacts/distribution
+          sha256sum retime.apk retime.aab > SHA256SUMS.txt
+      - name: Save signed test artifacts
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: retime-signed-test-${{ github.run_number }}
+          path: |
+            artifacts/distribution/*
+          if-no-files-found: error
+          retention-days: 14
+      - name: Publish personal test update
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="v$RETIME_RELEASE_VERSION"
+          gh release create "$tag" artifacts/distribution/retime.apk artifacts/distribution/retime.aab artifacts/distribution/SHA256SUMS.txt artifacts/distribution/obtainium.json \
+            --target "$GITHUB_SHA" --title "Re:Time - teste pessoal $RETIME_RELEASE_VERSION" \
+            --notes-file distribution/RELEASE_NOTES.md --prerelease
+      - name: Remove temporary signing material
+        if: always()
+        shell: bash
+        run: rm -f -- "$RETIME_KEYSTORE_PATH"

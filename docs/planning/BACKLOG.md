@@ -1,5 +1,7 @@
 # Backlog
 
+RT-032 (07/12/2026): AAB/APK assinados das versões 1 e 2 gerados; instalação e atualização no emulador verificadas, sem desinstalação. Canal gratuito GitHub Releases + Obtainium autorizado, com secrets e variável de ativação configurados e link de importação preparado. Primeira publicação remota em verificação. Nenhuma publicação em loja ou fechamento de gate. Ver [distribuição Android](ANDROID_DISTRIBUTION.md) e [evidência](../testing/ANDROID_DISTRIBUTION_EVIDENCE.md).
+
 Revisão 07/12/2026: código de desenvolvimento das metas V0.2–V0.8 implementado em paralelo sob solicitação do mantenedor. Isso não encerra os gates da V0.1 nem libera versões. Build Android/testes/ existência do APK confirmados em bec39fe; CI da revisão atual deve ser conferido. Hardware e dados reais pendentes. Para evidências, escopo exato e lacunas consulte [V02-V08_EVIDENCE](../testing/V02-V08_EVIDENCE.md).
 
 - RT-001: V0.1 scaffold KMP/Compose, Gradle, build Android/iOS.

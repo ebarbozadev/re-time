@@ -2,6 +2,8 @@
 
 Aplicativo de monitoramento, autocontrole, análise comportamental e produtividade. Samsung primeiro; Android e iOS desde a concepção, lojas futuramente.
 
+**Instalar no Android e receber atualizações:** [configurar o Re:Time no Obtainium](distribution/README.md). Builds de teste pessoal, assinados e distribuídos pelo GitHub Releases.
+
 **Estado: revisão de desenvolvimento integrada das metas V0.2–V0.8; não é release concluído.** Android tem interface de cinco áreas, observação de uso, Room/SQLite, notificações, categorias, regras, perfis, metas, análises, recomendações, intervenções experimentais e backup local de configurações. iOS tem host SwiftUI e quatro extensões Screen Time em desenvolvimento. Build Android e testes unitários passaram em `bec39fe` ([CI](https://github.com/ebarbozadev/re-time/actions/runs/47744191817)) e `7f96772` ([CI, tentativa 2](https://github.com/ebarbozadev/re-time/actions/runs/47744752625)). A revisão de código `282d33f` tem [CI Android](https://github.com/ebarbozadev/re-time/actions/runs/47745299628) e [CI iOS sem assinatura](https://github.com/ebarbozadev/re-time/actions/runs/47745299617); consultar conclusão antes de liberar. Hardware, cobertura dos dados, bloqueios, iOS e distribuição ainda têm gates abertos. Os documentos originais e decisões DEC-001–061 continuam vigentes.
 
 ## Comece aqui
@@ -12,6 +14,8 @@ Aplicativo de monitoramento, autocontrole, análise comportamental e produtivida
 - [Privacidade](docs/privacy/PRIVACY.md), [testes](docs/testing/TESTING.md), [roadmap](docs/planning/ROADMAP.md), [backlog](docs/planning/BACKLOG.md), [bootstrap](docs/planning/BOOTSTRAP.md), [changelog](CHANGELOG.md).
 
 ## Desenvolvimento Windows (RT-001/002)
+
+Para preparar versões assinadas e receber atualizações no celular, consulte [distribuição Android](docs/planning/ANDROID_DISTRIBUTION.md).
 
 Instale Android Studio, SDK Android 36, Build Tools 35.0.0 e JDK 17. Configure JAVA_HOME e ANDROID_HOME ou deixe o Android Studio gerar local.properties (não versionado). Aceite as licenças do SDK. O Gradle Wrapper oficial já está incluído; não precisa instalar Gradle global.
 

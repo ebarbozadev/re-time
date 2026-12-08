@@ -1,5 +1,12 @@
 # Changelog
 
+## RT-032 — preparação de distribuição Android — 07/12/2026
+- Canal gratuito GitHub Releases + Obtainium autorizado; publicação automática de pré-versões assinadas configurada, com secrets protegidos e link de importação que inclui a faixa de testes.
+- Identidade `com.ebarbozadev.retime` para release, preservando `.dev` no debug, versões configuráveis e bloqueio de release sem assinatura.
+- Chave de upload criada fora do repositório em diretório protegido; script Windows e workflow para gerar AAB/APK assinados com testes e hashes.
+- Builds assinados 1 e 2 concluídos e atualização 1 → 2 verificada no emulador, com mesma assinatura e sem desinstalação; evidência em `docs/testing/ANDROID_DISTRIBUTION_EVIDENCE.md`.
+- Publicação/atualizações pela loja ainda dependem do cadastro e da configuração do canal; alternativa gratuita documentada. Nenhum pagamento, publicação em loja ou gate concluído.
+
 ## Planejamento v1.0 — 06/12/2026
 DEC-001–061 aprovadas. Produto, arquitetura, roadmap, design e especificação original consolidados.
 
