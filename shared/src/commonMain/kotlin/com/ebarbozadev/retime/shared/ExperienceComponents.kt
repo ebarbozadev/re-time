@@ -13,6 +13,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -33,13 +34,14 @@ private val HeroDeep=Color(0xFF243D9F)
     if(days.isEmpty()) return
     val c=MaterialTheme.colorScheme
     val names=listOf("S","T","Q","Q","S","S","D")
+    val fullNames=listOf("Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo")
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
         days.forEachIndexed { index,day ->
             val active=day.date==selected
             val available=day.date<=today
             Column(Modifier.weight(1f).heightIn(min=64.dp).clip(RoundedCornerShape(16.dp))
                 .background(if(active)c.primary else c.surface)
-                .semantics { this.selected=active }
+                .semantics { this.selected=active; contentDescription=fullNames.getOrElse(index){""}+", "+day.date }
                 .clickable(enabled=available,role=Role.Tab){choose(day.date)},horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                 val color=if(active)c.onPrimary else if(available)c.onSurface else c.onSurfaceVariant.copy(alpha=.55f)
                 Text(names.getOrElse(index){""},fontSize=11.sp,color=color,fontWeight=FontWeight.Medium)

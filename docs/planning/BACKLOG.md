@@ -59,3 +59,6 @@ Nenhum grupo acima representa aceite integral. Não marcar tarefas finalizadas a
 
 ## Refinamento RT-003 (07/12/2026)
 Código atualizado a partir das quatro novas pranchas de referência. Conferir build Android/iOS, screenshot em resolução equivalente, fonte e pesos, densidade, cores, foco/teclado, estado vazio/sem permissão, contraste da barra do sistema, tema escuro e fontes ampliadas. Não confundir revisão de código e referência raster com comparação pixel a pixel do app executado.
+
+### V0.2 — redesign da experiência e consolidação do monitoramento
+RT-003/005, RNF-007: componentes expressivos, navegação, calendário civil, filtros, gráficos e seletores, atualização em primeiro plano, ícone Android. Testes adicionais de agregação e comparação. Preservar as funcionalidades e gates de qualidade/privacidade. Build e execução em emulador/Samsung, comparação visual e consumo da atualização automática devem ser verificados; iOS nativo precisa de revisão própria. Sem tag de release.

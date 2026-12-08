@@ -47,3 +47,9 @@ Governança e documentação operacional versionadas; scaffold KMP/Compose inici
 - Quatro novas pranchas do mantenedor convertidas em tokens, tipografia Inter licenciada, componentes, cartões métricos, gráfico, listas compactas, navegação, estado vazio Controle, subáreas funcionais e ajustes com ícones.
 - Campos com rótulos externos, diálogos próprios, confirmação preenchida, switches e seletores consistentes, barra de status/navegação com contraste por tema.
 - Sem mudanças em banco, monitoramento ou motor de regras; avisos de dados estimados e consentimentos preservados. Referência local não publicada. CI da revisão e comparação de screenshots em dispositivo ainda necessários para aceite visual.
+
+## Redesign da experiência — V0.2 em desenvolvimento (07/12/2026)
+- Minimalismo expressivo, novas paletas claras/escuras, métrica e controle com heróis azuis, calendário, distribuição por classificação, ícone Android, filtros e barras de progresso, modelos de perfil, abas de análises e ajustes compactos.
+- Informação técnica em diálogos e submenus sem remover consentimentos ou ocultar a natureza estimada dos dados; cálculo de comparações com janelas observadas equivalentes, uso noturno total, sem números demonstrativos.
+- Atualização automática ao retornar e a cada 90s em primeiro plano com autorização; gráficos interativos, animação de indicadores, seletores de duração e feedback tátil. Banco/engine não alterados.
+- Testes de cálculo e smoke script adaptados. Build, screenshots e aceite da revisão dependem do CI e do dispositivo; iOS SwiftUI ainda não atualizado. 

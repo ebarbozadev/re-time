@@ -46,3 +46,28 @@ fun nightShare(days:List<DayRecord>):Int? {
     }
     return if(total>0) kotlin.math.round(night.toDouble()/total*100).toInt() else null
 }
+
+/** Seven recent days compared with the preceding seven equivalent observation windows.
+ * Require contiguous civil dates, matching day lengths and available positive baselines.
+ */
+fun comparableWeeklyChange(s:ProductState):Double? {
+    val days=s.currentZoneDays.filter { it.dayStart<=s.currentDayStart }.sortedByDescending { it.dayStart }.take(14).reversed()
+    if(days.size!=14 || days.last().date!=s.date || days[7].dayStart!=s.recentWeekStart) return null
+    if(days.zipWithNext().any { (a,b)->a.dayEnd!=b.dayStart }) return null
+    var observed=0L
+    var previous=0L
+    for(i in 7..13) {
+        val today=days[i]
+        val prior=days[i-7]
+        val current=today.observedMillis ?: return null
+        if(today.from!=today.dayStart || prior.from!=prior.dayStart || today.until<=today.from || today.until>today.dayEnd ||
+            (i<13 && today.until!=today.dayEnd) || today.dayEnd-today.dayStart!=prior.dayEnd-prior.dayStart || prior.observedMillis==null) return null
+        val end=prior.dayStart+today.until-today.dayStart
+        if(prior.until<end) return null
+        val old=unionMillis(s.sessions.filter { it.dayKey==prior.key }.map { TimeSpan(maxOf(it.start,prior.dayStart),minOf(it.end,end)) })
+        if(old<=0) return null
+        observed+=current
+        previous+=old
+    }
+    return changePercent(observed,previous,true)
+}

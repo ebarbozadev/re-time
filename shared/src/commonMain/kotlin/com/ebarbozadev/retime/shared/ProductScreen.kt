@@ -73,6 +73,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var controlSection by remember { mutableStateOf("") }
     var settingsSection by remember { mutableStateOf("") }
     var analysisSection by remember { mutableStateOf("Resumo") }
+    var analysisDate by remember { mutableStateOf<String?>(null) }
     var homeDate by remember { mutableStateOf("") }
     var appFilter by remember { mutableStateOf("Todos") }
     var appSort by remember { mutableStateOf("Uso") }
@@ -164,7 +165,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     if(day!=null && s.sessions.any { it.dayKey==day.key }) {
                                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                             Section("Distribuição do tempo")
-                                            TextButton(onClick={analysisSection="Produtividade";page=Page.Analysis}) { Text("Detalhes") }
+                                            TextButton(onClick={analysisDate=chosen;analysisSection="Produtividade";page=Page.Analysis}) { Text("Detalhes") }
                                         }
                                         DistributionCard(classifiedDurations(s,s.sessions.filter { it.dayKey==day.key }),{info="Distribuição do tempo" to "Soma de sessões por aplicativo, excluindo apps marcados para não contar na produtividade. Atividades simultâneas podem se sobrepor. As cores representam a classificação registrada da sessão."})
                                     }
@@ -184,7 +185,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         else MenuCard(Glyph.Target,"Defina uma meta","Escolha como quer usar seu tempo.") { goalDraft=GoalRecord("","",60) }
                                     }
                                     if("insights" !in s.hiddenDashboardSections && isToday && day?.observedMillis!=null)
-                                        MenuCard(Glyph.Chart,"Conheça seus hábitos","Explore horários e recomendações.") { analysisSection="Hábitos";page=Page.Analysis }
+                                        MenuCard(Glyph.Chart,"Conheça seus hábitos","Explore horários e recomendações.") { analysisDate=null;analysisSection="Hábitos";page=Page.Analysis }
                                     TextButton(onClick={settingsSection="Personalizar painel";page=Page.Settings}) { Text("Personalizar painel") }
                                 }
                                 Page.Apps -> {
@@ -297,7 +298,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         }
                                     }
                                 }
-                                Page.Analysis -> AnalysisPage(s,actions,{classDraft=it},{goalDraft=it},{ruleDraft=it},{confirm="export"},analysisSection,{analysisSection=it},{info=it})
+                                Page.Analysis -> AnalysisPage(s,actions,{classDraft=it},{goalDraft=it},{ruleDraft=it},{confirm="export"},analysisSection,{analysisSection=it},{info=it},analysisDate)
                                 Page.Settings -> {
                                     when(settingsSection) {
                                         "" -> ExperienceCard {
@@ -356,7 +357,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                         Column(Modifier.weight(1f).heightIn(min=58.dp).clip(RoundedCornerShape(12.dp))
                             .background(if(active) MaterialTheme.colorScheme.primaryContainer else Color.Transparent)
                             .semantics { this.selected=active }
-                            .clickable(role=Role.Tab) { page=item;selected=null;controlSection="";settingsSection="" },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
+                            .clickable(role=Role.Tab) { page=item;selected=null;controlSection="";settingsSection="";if(item==Page.Analysis) analysisDate=null },horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
                             GlyphIcon(glyph,color,22)
                             Spacer(Modifier.height(5.dp))
                             Text(item.label,fontSize=11.sp,color=color,fontWeight=if(active) FontWeight.SemiBold else FontWeight.Medium,maxLines=1,letterSpacing=0.sp)
@@ -551,9 +552,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     } else if(hit?.kind==DecisionKind.Uncertain) Small("Dados ou permissão insuficientes para aplicar restrição.")
 }
 
-@Composable private fun AnalysisPage(s: ProductState,a: ProductActions,reclassify:(SessionRecord)->Unit,goal:(GoalRecord)->Unit,editRule:(RuleRecord)->Unit,export:()->Unit,section:String,onSection:(String)->Unit,onInfo:(Pair<String,String>)->Unit) {
-    var period by remember { mutableStateOf("Semana") }
-    var date by remember { mutableStateOf(s.date) }
+@Composable private fun AnalysisPage(s: ProductState,a: ProductActions,reclassify:(SessionRecord)->Unit,goal:(GoalRecord)->Unit,editRule:(RuleRecord)->Unit,export:()->Unit,section:String,onSection:(String)->Unit,onInfo:(Pair<String,String>)->Unit,initialDate:String?) {
+    var period by remember(initialDate) { mutableStateOf(if(initialDate==null) "Semana" else "Dia") }
+    var date by remember(initialDate) { mutableStateOf(initialDate ?: s.date) }
     var show by remember { mutableIntStateOf(30) }
     val current=s.currentZoneDays.sortedByDescending { it.dayStart }
     val options=(listOf(s.date to "Hoje")+current.map { it.date to it.label }).filter { it.first.isNotEmpty() }.distinctBy { it.first }
@@ -574,7 +575,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     if(section=="Resumo") {
         UsageHero(if(period=="Dia") "Tempo de uso" else if(period=="Semana") "Média diária · últimos 7 dias" else "Média diária · últimos 30 dias",
             if(values.isEmpty()) null else if(period=="Dia") values.sum() else values.sum()/values.size,
-            if(values.isNotEmpty()) "${values.size} dia(s) com registros" else null,
+            if(period=="Semana") comparableWeeklyChange(s)?.let { comparisonLabel(it,"na semana anterior") } ?: (if(values.isNotEmpty()) "${values.size} dia(s) com registros" else null)
+            else if(period=="Dia") comparableDailyChange(s,selected.firstOrNull())?.let { comparisonLabel(it,"no dia anterior, no mesmo intervalo") }
+            else if(values.isNotEmpty()) "${values.size} dia(s) com registros" else null,
             onInfo={onInfo("Sobre a média" to "A média inclui somente dias com duração observada; dias sem registros não entram no cálculo. As durações são estimativas.")})
         if(period=="Dia") DayChart(selected.firstOrNull())
         else ExperienceCard {
@@ -592,18 +595,13 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         MenuCard(Glyph.Layers,"Classificar sessões","Revise o contexto de uso na linha do tempo.") { onSection("Histórico") }
     }
     if(section=="Resumo") {
-    Section("Comparação")
-    val last=current.filter { it.date!=s.date && it.from==it.dayStart && it.until>=it.dayEnd && it.observedMillis!=null }.take(2)
-    if(last.size==2 && last[0].dayEnd-last[0].dayStart==last[1].dayEnd-last[1].dayStart && last[0].dayStart==last[1].dayEnd) {
-        val pct=changePercent(last[0].observedMillis,last[1].observedMillis,true)
-        Small(if(pct==null) "Base de comparação indisponível." else "Dois dias civis consecutivos arquivados: "+(if(pct>=0) "+" else "")+((pct*10).toInt()/10.0)+"% de duração observada (estimativa).")
-    } else Small("Compare sua evolução quando houver dois dias equivalentes.")
+        MenuCard(Glyph.Chart,"Explore seus hábitos","Conheça horários de maior uso e sugestões.") { onSection("Hábitos") }
     }
     if(section=="Hábitos") {
     val night=nightShare(selected)
     if(night!=null) ExperienceCard { Small("Uso noturno · 22h–06h"); Text(night.toString()+"%",style=MaterialTheme.typography.displaySmall); Small("do tempo observado no período"); ProgressLine(night/100f) }
     Section("Mapa de uso por horário")
-    val heat=current.filter { it.dayStart>=s.recentWeekStart && it.dayStart<=s.currentDayStart }.take(7).reversed()
+    val heat=selected.sortedBy { it.dayStart }.takeLast(7)
     if(heat.isEmpty()) Small("Sem observações para mapa de calor.")
     heat.forEach { day ->
         Row(Modifier.fillMaxWidth().semantics { contentDescription=day.label+": "+day.hourLabels.split("|").zip(day.hours()).joinToString { (hour,value)->hour+" "+elapsed(value) } },
@@ -616,6 +614,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         }
     }
     if(heat.isNotEmpty()) Small("Cada célula = uma hora local · cinza = não observado.")
+    if(period=="Dia" && effectiveDate!=s.date) Small("As recomendações são calculadas a partir do dia atual e do histórico recente.")
     Insights(s,editRule)
     }
     if(section=="Histórico") {
