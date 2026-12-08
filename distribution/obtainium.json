@@ -3,8 +3,5 @@
   "url": "https://github.com/ebarbozadev/re-time",
   "author": "ebarbozadev",
   "name": "Re:Time",
-  "additionalSettings": {
-    "includePrereleases": true,
-    "apkFilterRegEx": "^retime\\.apk$"
-  }
+  "additionalSettings": "{\"includePrereleases\":true,\"apkFilterRegEx\":\"^retime\\\\.apk$\"}"
 }
