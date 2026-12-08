@@ -23,7 +23,11 @@ data class ProductState(
     val backgroundMonitoring: Boolean = false,
     val hiddenDashboardSections: Set<String> = emptySet(),
     val calendarWeek: List<CalendarDay> = emptyList(),
-    val timelineV2Days: Set<String> = emptySet()
+    val timelineV2Days: Set<String> = emptySet(),
+    val categories: List<String> = defaultCategories,
+    val classifications: List<String> = defaultClassifications,
+    val onboardingStep: Int = 0,
+    val onboardingObjective: String = ""
 ) {
     val today get() = days.firstOrNull { it.date == date && it.zone == zone }
     val todayApps get() = apps.filter { it.dayKey == today?.key }

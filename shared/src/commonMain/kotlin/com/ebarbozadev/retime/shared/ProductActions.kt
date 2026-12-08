@@ -21,5 +21,11 @@ data class ProductActions(
     val setTheme: (String) -> Unit,
     val exportCsv: () -> Unit,
     val exportSettings: (String) -> Unit,
-    val importSettings: (String) -> Unit
+    val importSettings: (String) -> Unit,
+    val setOnboardingStep: (Int) -> Unit,
+    val setOnboardingObjective: (String) -> Unit,
+    val applyOrganizationSuggestions: () -> Unit,
+    val changeTaxonomy: (TaxonomyChange) -> Unit,
+    val saveRules: (List<RuleRecord>) -> Unit,
+    val saveProfileRules: (ProfileRecord,Set<String>) -> Unit
 )

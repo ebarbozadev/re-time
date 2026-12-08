@@ -130,6 +130,56 @@ abstract class ReTimeDao {
     open suspend fun removeRule(id: String) { deleteRuleExtensions(id); deleteRule(id) }
 
     @Transaction
+    open suspend fun saveRuleBatch(rows:List<RuleRecord>) {
+        rows.forEach { row -> deleteRuleExtensions(row.id);saveRule(row) }
+    }
+
+    @Transaction
+    open suspend fun saveProfileWithRules(profile:ProfileRecord,selected:Set<String>) {
+        val all=rules()
+        require(selected.all { id -> all.any { it.id==id && (it.profile.isBlank()||it.profile==profile.id) } })
+        saveProfile(profile.copy(enabled=profile.enabled && all.any { it.id in selected && it.enabled }))
+        all.filter { it.profile==profile.id && it.id !in selected }.forEach { saveRule(it.copy(profile="",enabled=false));deleteRuleExtensions(it.id) }
+        all.filter { it.id in selected && it.profile!=profile.id }.forEach { saveRule(it.copy(profile=profile.id));deleteRuleExtensions(it.id) }
+    }
+
+    @Transaction
+    open suspend fun removeProfileSafely(id:String) {
+        rules().filter { it.profile==id }.forEach { saveRule(it.copy(profile="",enabled=false));deleteRuleExtensions(it.id) }
+        deleteProfile(id)
+    }
+
+    @Transaction
+    open suspend fun updateTaxonomy(change:TaxonomyChange) {
+        val configs=settings()
+        val allRules=rules()
+        val allGoals=goals()
+        val category=change.kind==TaxonomyKind.Category
+        val key=if(category) "taxonomy.categories" else "taxonomy.classifications"
+        val existing=if(category) configs.map { it.category }+allRules.filter { it.group }.map { it.target }+allGoals.map { it.category } else configs.map { it.classification }
+        val current=taxonomyRegistry(meta(key),if(category) defaultCategories else defaultClassifications,existing)
+        val updated=taxonomyResult(current,change) ?: error("Nome inválido ou já existente")
+        val changesMembership=change.operation in listOf(TaxonomyOperation.Rename,TaxonomyOperation.Merge,TaxonomyOperation.Delete)
+        if(changesMembership) {
+            val target=if(change.operation==TaxonomyOperation.Delete) "" else if(change.operation==TaxonomyOperation.Merge)
+                current.first { it.equals(taxonomyName(change.target),true) && it!=change.source } else taxonomyName(change.target)
+            if(category && change.operation==TaxonomyOperation.Delete)
+                require(allRules.none { it.group && it.target==change.source } && allGoals.none { it.category==change.source })
+            configs.filter { (if(category) it.category else it.classification)==change.source }.forEach {
+                saveSettings(if(category) it.copy(category=target) else it.copy(classification=target))
+            }
+            if(category && change.operation!=TaxonomyOperation.Delete) {
+                val merge=change.operation==TaxonomyOperation.Merge
+                allRules.filter { it.group && (it.target==change.source || merge && it.target==target) }.forEach {
+                    saveRule(it.copy(target=target,enabled=it.enabled && !merge));deleteRuleExtensions(it.id)
+                }
+                allGoals.filter { it.category==change.source }.forEach { saveGoal(it.copy(category=target)) }
+            }
+        }
+        putMeta(MetaRecord(key,updated.joinToString("\n")))
+    }
+
+    @Transaction
     open suspend fun replaceConfiguration(settings: List<AppSettingsRecord>, rules: List<RuleRecord>, profiles: List<ProfileRecord>, goals: List<GoalRecord>) {
         clearExtensions(); clearRules(); clearProfiles(); clearGoals(); clearAppSettings()
         settings.forEach { saveSettings(it) }

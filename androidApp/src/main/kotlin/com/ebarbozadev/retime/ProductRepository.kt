@@ -30,6 +30,9 @@ internal class ProductRepository(private val context: Context) {
         val start = now.toLocalDate().atStartOfDay(now.zone)
         val week = start.minusDays((now.dayOfWeek.value-1).toLong())
         val catalog = DeviceCapabilities.catalog(context)
+        val configs=dao.settings();val rules=dao.rules();val goals=dao.goals()
+        val categories=taxonomyRegistry(dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category }+rules.filter { it.group }.map { it.target }+goals.map { it.category })
+        val classifications=taxonomyRegistry(dao.meta("taxonomy.classifications"),defaultClassifications,configs.map { it.classification })
         val notifications = dao.notifications(start.minusDays(89).toInstant().toEpochMilli())
         val interventions = dao.interventions()
         val formatter = DateTimeFormatter.ofPattern("dd/MM HH:mm",Locale.forLanguageTag("pt-BR"))
@@ -44,8 +47,10 @@ internal class ProductRepository(private val context: Context) {
             zone=now.zone.id,now=now.toInstant().toEpochMilli(),weekday=now.dayOfWeek.value-1,
             minute=now.hour*60+now.minute,currentDayStart=start.toInstant().toEpochMilli(),weekStart=week.toInstant().toEpochMilli(),
             recentWeekStart=start.minusDays(6).toInstant().toEpochMilli(),recentMonthStart=start.minusDays(29).toInstant().toEpochMilli(),
-            catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=dao.settings(),rules=dao.rules(),timelineV2Days=timelineV2,
-            profiles=dao.profiles(),goals=dao.goals(),notifications=notifications,
+            catalog=catalog,days=days,apps=appRows,sessions=sessions,settings=configs,rules=rules,timelineV2Days=timelineV2,categories=categories,classifications=classifications,
+            onboardingStep=dao.meta("onboarding.step")?.toIntOrNull()?.coerceIn(0,9) ?: 0,
+            onboardingObjective=dao.meta("onboarding.objective").orEmpty(),
+            profiles=dao.profiles(),goals=goals,notifications=notifications,
             extensions=dao.extensions(start.minusDays(1).toInstant().toEpochMilli()),interventions=interventions,
             timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },
             theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true",
