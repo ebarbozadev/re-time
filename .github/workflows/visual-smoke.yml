@@ -43,7 +43,7 @@ jobs:
       - name: Build Android
         run: |
           sdkmanager --install "platforms;android-36" "build-tools;35.0.0"
-          ./gradlew --no-daemon :androidApp:assembleDebug
+          ./gradlew --no-daemon --info :androidApp:assembleDebug
       - name: Enable KVM for disposable emulator
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-retime-kvm.rules
