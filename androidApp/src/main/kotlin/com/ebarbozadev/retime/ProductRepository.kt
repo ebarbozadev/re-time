@@ -49,7 +49,11 @@ internal class ProductRepository(private val context: Context) {
             timeLabels=timestamps.associateWith { Instant.ofEpochMilli(it).atZone(now.zone).format(formatter) },
             theme=dao.meta("theme") ?: "System",interventionConsent=dao.meta("interventionConsent")=="true",
             backgroundMonitoring=dao.meta("backgroundMonitoring")=="true",
-            hiddenDashboardSections=dao.meta("hiddenDashboardSections").orEmpty().split("|").filter { it in dashboardSections }.toSet()
+            hiddenDashboardSections=dao.meta("hiddenDashboardSections").orEmpty().split("|").filter { it in dashboardSections }.toSet(),
+            calendarWeek=(0L..6L).map { offset ->
+                val date=week.toLocalDate().plusDays(offset)
+                CalendarDay(date.toString(),date.dayOfMonth,date.atStartOfDay(now.zone).toInstant().toEpochMilli(),date.plusDays(1).atStartOfDay(now.zone).toInstant().toEpochMilli())
+            }
         )
         state to DeviceCapabilities.icons(context,(catalog.map { it.id } + appRows.filter { it.dayKey==state.today?.key }.map { it.appId }).toSet())
     }

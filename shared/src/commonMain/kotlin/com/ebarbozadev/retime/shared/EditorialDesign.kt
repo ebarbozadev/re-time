@@ -42,28 +42,28 @@ import com.ebarbozadev.retime.shared.resources.Res
 import com.ebarbozadev.retime.shared.resources.inter_variable
 import org.jetbrains.compose.resources.Font
 
-private val CardShape=RoundedCornerShape(12.dp)
-private val FieldShape=RoundedCornerShape(9.dp)
+private val CardShape=RoundedCornerShape(20.dp)
+private val FieldShape=RoundedCornerShape(12.dp)
 
 @Composable internal fun ReTimeTheme(theme:String,content:@Composable ()->Unit) {
     val dark=theme=="Dark" || theme=="System" && isSystemInDarkTheme()
     // Explicit semantic roles: do not inherit Material purple, surface tint or dialog tones.
     val scheme=if(dark) darkColorScheme(
-        primary=Color(0xFF9EA8FF),onPrimary=Color(0xFF101B49),primaryContainer=Color(0xFF262B49),onPrimaryContainer=Color(0xFFDCE1FF),
-        secondary=Color(0xFFB1B9F9),onSecondary=Color(0xFF1D2452),secondaryContainer=Color(0xFF292D44),onSecondaryContainer=Color(0xFFE2E4FF),
-        tertiary=Color(0xFFB1B9F9),onTertiary=Color(0xFF1D2452),tertiaryContainer=Color(0xFF292D44),onTertiaryContainer=Color(0xFFE2E4FF),
-        background=Color(0xFF15161D),onBackground=Color(0xFFF4F4FA),surface=Color(0xFF1E2029),onSurface=Color(0xFFF4F4FA),
-        surfaceVariant=Color(0xFF282B38),onSurfaceVariant=Color(0xFFBCC1D1),outline=Color(0xFF555A70),outlineVariant=Color(0xFF393D4C),
-        surfaceTint=Color.Transparent,surfaceContainerLowest=Color(0xFF15161D),surfaceContainerLow=Color(0xFF1C1E26),
-        surfaceContainer=Color(0xFF22242E),surfaceContainerHigh=Color(0xFF292B38),surfaceContainerHighest=Color(0xFF303342)
+        primary=Color(0xFF8295FF),onPrimary=Color(0xFF101216),primaryContainer=Color(0xFF293350),onPrimaryContainer=Color(0xFFE1E6FF),
+        secondary=Color(0xFF8295FF),onSecondary=Color(0xFF151C34),secondaryContainer=Color(0xFF283345),onSecondaryContainer=Color(0xFFE1E6FF),
+        tertiary=Color(0xFF8295FF),onTertiary=Color(0xFF151C34),tertiaryContainer=Color(0xFF283345),onTertiaryContainer=Color(0xFFE1E6FF),
+        background=Color(0xFF101216),onBackground=Color(0xFFF4F5F7),surface=Color(0xFF1C2027),onSurface=Color(0xFFF4F5F7),
+        surfaceVariant=Color(0xFF272D38),onSurfaceVariant=Color(0xFFBAC2D0),outline=Color(0xFF626B7C),outlineVariant=Color(0xFF353D49),
+        surfaceTint=Color.Transparent,surfaceContainerLowest=Color(0xFF101216),surfaceContainerLow=Color(0xFF1C2027),
+        surfaceContainer=Color(0xFF20252E),surfaceContainerHigh=Color(0xFF272D38),surfaceContainerHighest=Color(0xFF303744)
     ) else lightColorScheme(
-        primary=Color(0xFF3046F1),onPrimary=Color.White,primaryContainer=Color(0xFFEBE9FD),onPrimaryContainer=Color(0xFF2537CF),
-        secondary=Color(0xFF3046F1),onSecondary=Color.White,secondaryContainer=Color(0xFFE6E2FC),onSecondaryContainer=Color(0xFF17182C),
-        tertiary=Color(0xFF3046F1),onTertiary=Color.White,tertiaryContainer=Color(0xFFEBE9FD),onTertiaryContainer=Color(0xFF17182C),
-        background=Color(0xFFF9F9FD),onBackground=Color(0xFF11121C),surface=Color(0xFFFCFCFE),onSurface=Color(0xFF11121C),
-        surfaceVariant=Color(0xFFF1F0FC),onSurfaceVariant=Color(0xFF565B70),outline=Color(0xFFCDD0DE),outlineVariant=Color(0xFFE1E2EC),
-        surfaceTint=Color.Transparent,surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF9F9FD),
-        surfaceContainer=Color(0xFFF5F5FB),surfaceContainerHigh=Color(0xFFF1F0FC),surfaceContainerHighest=Color(0xFFE7E6F0)
+        primary=Color(0xFF3559DB),onPrimary=Color.White,primaryContainer=Color(0xFFE5EBFF),onPrimaryContainer=Color(0xFF2949C4),
+        secondary=Color(0xFF3559DB),onSecondary=Color.White,secondaryContainer=Color(0xFFE5EBFF),onSecondaryContainer=Color(0xFF17191C),
+        tertiary=Color(0xFF3559DB),onTertiary=Color.White,tertiaryContainer=Color(0xFFE5EBFF),onTertiaryContainer=Color(0xFF17191C),
+        background=Color(0xFFF5F6F8),onBackground=Color(0xFF17191C),surface=Color(0xFFFFFFFF),onSurface=Color(0xFF17191C),
+        surfaceVariant=Color(0xFFEDF1F9),onSurfaceVariant=Color(0xFF606976),outline=Color(0xFFC9CFD8),outlineVariant=Color(0xFFE1E5EB),
+        surfaceTint=Color.Transparent,surfaceContainerLowest=Color.White,surfaceContainerLow=Color(0xFFF5F6F8),
+        surfaceContainer=Color(0xFFF0F2F6),surfaceContainerHigh=Color(0xFFEDF1F9),surfaceContainerHighest=Color(0xFFE2E6ED)
     )
     val inter=FontFamily(
         Font(Res.font.inter_variable,FontWeight.Normal),Font(Res.font.inter_variable,FontWeight.Medium),
@@ -82,7 +82,7 @@ private val FieldShape=RoundedCornerShape(9.dp)
         bodySmall=style(12,17),labelLarge=style(14,20,FontWeight.SemiBold),labelMedium=style(12,17,FontWeight.Medium),
         labelSmall=style(11,15,FontWeight.Medium)
     )
-    MaterialTheme(colorScheme=scheme,typography=typography,shapes=Shapes(small=FieldShape,medium=CardShape,large=RoundedCornerShape(18.dp)),content=content)
+    MaterialTheme(colorScheme=scheme,typography=typography,shapes=Shapes(small=FieldShape,medium=CardShape,large=RoundedCornerShape(24.dp)),content=content)
 }
 
 @Composable internal fun PageTitle(value:String,modifier:Modifier=Modifier) {
@@ -274,7 +274,7 @@ private val FieldShape=RoundedCornerShape(9.dp)
     confirmButton:@Composable ()->Unit,dismissButton:@Composable ()->Unit) {
     val c=MaterialTheme.colorScheme
     Dialog(onDismissRequest=onDismissRequest) {
-        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(18.dp),color=c.surfaceContainerLow,tonalElevation=0.dp) {
+        Surface(Modifier.fillMaxWidth(),shape=RoundedCornerShape(24.dp),color=c.surface,tonalElevation=0.dp) {
             Column(Modifier.padding(18.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
                 CompositionLocalProvider(LocalContentColor provides c.onSurface) {
                     ProvideTextStyle(MaterialTheme.typography.titleLarge) { title() }

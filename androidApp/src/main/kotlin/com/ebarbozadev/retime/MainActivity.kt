@@ -25,6 +25,7 @@ class MainActivity : ComponentActivity() {
     private val icons=mutableStateOf<Map<String,ImageBitmap>>(emptyMap())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private val mutex=Mutex()
+    private var foregroundRefresh: Job? = null
     private lateinit var repo: ProductRepository
     private var pendingPassword: CharArray? = null
     private val csvDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("text/csv")) { uri ->
@@ -71,7 +72,21 @@ class MainActivity : ComponentActivity() {
             ReTimeScreen(state.value,icons.value,actions())
         }
     }
-    override fun onResume() { super.onResume(); refresh() }
+    override fun onResume() {
+        super.onResume()
+        refresh()
+        foregroundRefresh?.cancel()
+        foregroundRefresh=scope.launch {
+            while(isActive) {
+                delay(90_000)
+                if(!state.value.loading && DeviceCapabilities.access(applicationContext)==UsageAccess.Authorized) refresh()
+            }
+        }
+    }
+    override fun onPause() {
+        foregroundRefresh?.cancel(); foregroundRefresh=null
+        super.onPause()
+    }
     override fun onDestroy() {
         pendingPassword?.fill('\u0000'); pendingPassword=null
         scope.cancel()

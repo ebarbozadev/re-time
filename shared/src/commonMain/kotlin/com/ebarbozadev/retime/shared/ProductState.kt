@@ -21,7 +21,8 @@ data class ProductState(
     val interventions: List<InterventionRecord> = emptyList(),
     val timeLabels: Map<Long,String> = emptyMap(), val theme: String = "System", val interventionConsent: Boolean = false,
     val backgroundMonitoring: Boolean = false,
-    val hiddenDashboardSections: Set<String> = emptySet()
+    val hiddenDashboardSections: Set<String> = emptySet(),
+    val calendarWeek: List<CalendarDay> = emptyList()
 ) {
     val today get() = days.firstOrNull { it.date == date && it.zone == zone }
     val todayApps get() = apps.filter { it.dayKey == today?.key }
