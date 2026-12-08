@@ -40,7 +40,7 @@ Antes de ativá-lo, configurar estes secrets no repositório usando a mesma chav
 
 Rodar manualmente por Actions → Android signed test bundle. A variável `ANDROID_RELEASE_ENABLED=true` habilita geração e publicação em pushes dos caminhos de código/configuração a main. O código de versão é `1000 + github.run_number`; uma reexecução mantém o mesmo código. Os arquivos no GitHub Releases são o canal permanente; os artefatos adicionais do Actions expiram após 14 dias. Uma falha não publica a versão.
 
-Os quatro secrets foram configurados pelo CLI oficial no repositório e a variável de ativação foi verificada em 07/12/2026. Chave e senhas foram enviadas apenas ao armazenamento criptografado de secrets, sem inclusão no Git, logs ou releases. O workflow só publica a partir de main. Conferir a execução inicial antes de considerar o canal operacional.
+Os quatro secrets foram configurados pelo CLI oficial no repositório e a variável de ativação foi verificada em 07/12/2026. Chave e senhas foram enviadas apenas ao armazenamento criptografado de secrets, sem inclusão no Git, logs ou releases. O workflow só publica a partir de main. A [primeira execução concluída](https://github.com/ebarbozadev/re-time/actions/runs/47955775906) publicou a pré-versão `0.1.0-internal.1003`; o Obtainium do emulador identificou o APK como atualização disponível.
 
 ## Opção Google Play
 
