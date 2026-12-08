@@ -127,7 +127,14 @@ class MainActivity : ComponentActivity() {
             if(visible) hidden.remove(section) else hidden.add(section)
             repo.dao.putMeta(MetaRecord("hiddenDashboardSections",hidden.sorted().joinToString("|")))
         } },
-        saveApp={ row -> mutate { repo.dao.saveSettings(row.copy(category=row.category.trim().take(60),classification=row.classification.trim().take(60))) } },
+        saveApp={ row -> mutate {
+            val configs=repo.dao.settings()
+            val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category })
+            val classes=taxonomyRegistry(repo.dao.meta("taxonomy.classifications"),defaultClassifications,configs.map { it.classification })
+            require(row.category.isBlank() || row.category in categories)
+            require(row.classification.isBlank() || row.classification in classes)
+            repo.dao.saveSettings(row.copy(category=row.category.trim().take(60),classification=row.classification.trim().take(60)))
+        } },
         saveRule={ rule -> mutate {
             require(BackupFiles.validRule(rule))
             require(rule.group || DeviceCapabilities.catalog(applicationContext).any { it.id==rule.target && it.canControl })

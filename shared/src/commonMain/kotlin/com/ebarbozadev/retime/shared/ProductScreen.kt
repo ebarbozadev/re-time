@@ -44,21 +44,21 @@ private enum class Page(val title: String,val label: String) {
     Home("Hoje","Início"), Apps("Aplicativos","Apps"), Control("Controle","Controle"),
     Analysis("Análises","Análises"), Settings("Ajustes","Ajustes")
 }
-private val kindNames=mapOf(
+internal val kindNames=mapOf(
     RuleKind.Daily to "Limite diário",RuleKind.Weekly to "Limite semanal",RuleKind.Session to "Por sessão",
     RuleKind.Openings to "Aberturas diárias",RuleKind.ForbiddenHours to "Horário proibido",
     RuleKind.AllowedHours to "Horário permitido",RuleKind.Interval to "Intervalo entre acessos",
     RuleKind.Always to "Bloqueio permanente",RuleKind.Pause to "Pausa de conscientização"
 )
-private val levelNames=mapOf(RestrictionLevel.Notice to "Conscientização",RestrictionLevel.Flexible to "Flexível",RestrictionLevel.Strict to "Rigoroso")
-private fun ruleName(rule: RuleRecord) = kindNames[runCatching { RuleKind.valueOf(rule.kind) }.getOrNull()] ?: rule.kind
-private fun clock(m: Int) = (m/60).toString().padStart(2,'0')+":"+(m%60).toString().padStart(2,'0')
-private fun parseClock(s: String): Int? {
+internal val levelNames=mapOf(RestrictionLevel.Notice to "Conscientização",RestrictionLevel.Flexible to "Flexível",RestrictionLevel.Strict to "Rigoroso")
+internal fun ruleName(rule: RuleRecord) = kindNames[runCatching { RuleKind.valueOf(rule.kind) }.getOrNull()] ?: rule.kind
+internal fun clock(m: Int) = (m/60).toString().padStart(2,'0')+":"+(m%60).toString().padStart(2,'0')
+internal fun parseClock(s: String): Int? {
     val p=s.split(":"); if(p.size!=2) return null
     val h=p[0].toIntOrNull() ?: return null; val m=p[1].toIntOrNull() ?: return null
     return if(h in 0..23 && m in 0..59) h*60+m else null
 }
-private fun ruleValue(rule: RuleRecord): String = when(rule.kind) {
+internal fun ruleValue(rule: RuleRecord): String = when(rule.kind) {
     RuleKind.ForbiddenHours.name, RuleKind.AllowedHours.name -> clock(rule.startMinute)+" – "+clock(rule.endMinute)
     RuleKind.Always.name -> "Até desativar"
     RuleKind.Openings.name -> rule.amount.toString()+" acessos"
@@ -75,7 +75,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var analysisSection by remember { mutableStateOf("Resumo") }
     var analysisDate by remember { mutableStateOf<String?>(null) }
     var homeDate by remember { mutableStateOf("") }
-    var appFilter by remember { mutableStateOf("Todos") }
+    var appFilter by remember { mutableStateOf("Utilizados") }
     var appSort by remember { mutableStateOf("Uso") }
     var info by remember { mutableStateOf<Pair<String,String>?>(null) }
     val haptic=LocalHapticFeedback.current
@@ -88,8 +88,8 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var classDraft by remember { mutableStateOf<SessionRecord?>(null) }
     var confirm by remember { mutableStateOf("") }
     var passwordMode by remember { mutableStateOf("") }
-    val catalog=(s.catalog+s.todayApps.map { CatalogApp(it.appId,it.name) }).distinctBy { it.id }
-    val categories=s.settings.map { it.category }.filter { it.isNotBlank() }.distinct().sorted()
+    val catalog=(s.catalog+s.todayApps.map { CatalogApp(it.appId,it.name,system=true) }).distinctBy { it.id }
+    val categories=s.categories
     fun newRule(app: String?=null) {
         val target=app ?: s.catalog.firstOrNull { it.canControl }?.id
         ruleDraft=when {
@@ -100,6 +100,14 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
 
     ReTimeTheme(s.theme) {
+        if(s.date.isBlank()) {
+            Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) { Box(contentAlignment=Alignment.Center) { CircularProgressIndicator() } }
+            return@ReTimeTheme
+        }
+        if(s.onboardingStep<9) {
+            GuidedOnboarding(s,actions)
+            return@ReTimeTheme
+        }
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding()) {
                 key(page,selected,controlSection,settingsSection) {
@@ -112,7 +120,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                 Spacer(Modifier.width(6.dp))
                                 Text(s.appName(id),fontSize=23.sp,fontWeight=FontWeight.Bold,maxLines=2)
                             }
-                            AppDetail(s,id,icons[id],actions,{newRule(id)},{ruleDraft=it})
+                            AppDetail(s,id,icons[id],actions,{newRule(id)},{ruleDraft=it},{ section -> selected=null;page=Page.Settings;settingsSection=section })
                         } else {
                             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                                 if(page==Page.Control && controlSection.isNotEmpty()) {
@@ -191,12 +199,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                 Page.Apps -> {
                                     EditorialField(search,{search=it},Modifier.fillMaxWidth(),singleLine=true,placeholder={Text("Buscar aplicativo")},shape=Shape,leadingIcon={GlyphIcon(Glyph.Search,MaterialTheme.colorScheme.onSurfaceVariant,20)})
                                     Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                                        listOf("Todos","Com limites","Categorias").forEach { filter ->
+                                        listOf("Utilizados","Instalados","Com limites","Categorias","Excluídos","Sistema e outros").forEach { filter ->
                                             EditorialChip(appFilter==filter,{appFilter=filter;category=""},{Text(filter)})
                                         }
                                     }
                                     if(appFilter=="Categorias") {
-                                        if(categories.isEmpty()) MenuCard(Glyph.Layers,"Organize seus aplicativos","Abra um app e atribua uma categoria.") { appFilter="Todos" }
+                                        if(categories.isEmpty()) MenuCard(Glyph.Layers,"Organize seus aplicativos","Crie uma categoria.") { settingsSection="Categorias";page=Page.Settings }
                                         else Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                                             EditorialChip(category.isEmpty(),{category=""},{Text("Todas")})
                                             categories.forEach { c->EditorialChip(category==c,{category=c},{Text(c)}) }
@@ -206,7 +214,13 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     val filtered=catalog.filter {
                                         (appFilter!="Categorias" || (category.isEmpty() && s.settingsFor(it.id).category.isNotBlank()) || (category.isNotBlank() && s.settingsFor(it.id).category==category)) &&
                                         (appFilter!="Com limites" || hasConfiguredRule(s,it.id)) &&
-                                        (it.name.contains(search,true)||it.id.contains(search,true))
+                                        (when(appFilter) {
+                                            "Utilizados" -> !it.system && !s.settingsFor(it.id).excludeMonitoring && used[it.id]?.millis?.let { ms -> ms>0 }==true
+                                            "Instalados" -> !it.system && s.catalog.any { app -> app.id==it.id }
+                                            "Excluídos" -> s.settingsFor(it.id).excludeMonitoring
+                                            "Sistema e outros" -> it.system
+                                            else -> true
+                                        }) && (it.name.contains(search,true)||it.id.contains(search,true))
                                     }
                                     val visible=if(appSort=="Nome") filtered.sortedBy { it.name.lowercase() }
                                         else filtered.sortedWith(compareByDescending<CatalogApp> { used[it.id]?.millis ?: -1L }.thenBy { it.name.lowercase() })
@@ -215,7 +229,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                         TextButton(onClick={appSort=if(appSort=="Uso")"Nome" else "Uso"}) { Text(if(appSort=="Uso") "Por nome" else "Por tempo") }
                                     }
                                     if(s.access!=UsageAccess.Authorized && s.date.isNotBlank()) MenuCard(Glyph.Shield,"Ative o acompanhamento","Veja o tempo de uso dos seus apps.") { actions.usageSettings() }
-                                    if(visible.isEmpty()&&!s.loading) Small(if(appFilter=="Com limites") "Nenhum limite configurado. Crie uma regra em Controle." else "Nenhum aplicativo encontrado.")
+                                    if(visible.isEmpty()&&!s.loading) {
+                                        Small(when(appFilter) {"Com limites"->"Nenhum limite configurado. Crie uma regra em Controle.";"Utilizados"->"Os apps utilizados aparecem aqui. Você também pode consultar os instalados.";"Excluídos"->"Nenhum aplicativo excluído do monitoramento.";else->"Nenhum aplicativo encontrado."})
+                                        if(appFilter=="Utilizados") TextButton(onClick={appFilter="Instalados"}){Text("Ver instalados")}
+                                    }
                                     if(visible.isNotEmpty()) ExperienceCard {
                                         visible.forEach { item -> UsageRow(s,item.id,used[item.id]?.millis,icons[item.id],relativeTo=s.todayApps.maxOfOrNull { it.millis },onClick={selected=item.id}) }
                                     }
@@ -232,7 +249,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp)) {
                                                 names.forEach { name ->
                                                     val existing=s.profiles.firstOrNull { it.name.equals(name,true) }
-                                                    ProfileTile(name,existing,Modifier.weight(1f)) {
+                                                    ProfileTile(name,existing,Modifier.weight(1f),existing?.let { profileStatus(s,it) }) {
                                                         profileDraft=existing ?: ProfileRecord("",if(name=="Personalizado") "" else name)
                                                     }
                                                 }
@@ -275,9 +292,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                                         Spacer(Modifier.width(12.dp))
                                                         Column(Modifier.weight(1f)) {
                                                             Text(profile.name,fontWeight=FontWeight.SemiBold)
-                                                            Small(if(profile.scheduled) clock(profile.startMinute)+" – "+clock(profile.endMinute) else "Ativação manual")
+                                                            Small(profileStatus(s,profile)+" · "+s.rules.count { it.profile==profile.id }+" regra(s)")
+                                                            if(profile.scheduled) Small(clock(profile.startMinute)+" – "+clock(profile.endMinute))
                                                         }
-                                                        EditorialSwitch(profile.enabled,{actions.saveProfile(profile.copy(enabled=it))},!s.loading,"Ativar perfil")
+                                                        EditorialSwitch(profile.enabled,{actions.saveProfile(profile.copy(enabled=it))},!s.loading && (profile.enabled || s.rules.any { it.profile==profile.id && it.enabled }),"Ativar perfil")
                                                     }
                                                     Line()
                                                 }
@@ -303,6 +321,9 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                     when(settingsSection) {
                                         "" -> ExperienceCard {
                                             SettingAction("Permissões","Acompanhamento e intervenções",Glyph.Shield) { settingsSection="Permissões" }
+                                            SettingAction("Categorias","Organize aplicativos e limites coletivos",Glyph.Layers) { settingsSection="Categorias" }
+                                            SettingAction("Classificações","Personalize o significado do seu tempo",Glyph.Target) { settingsSection="Classificações" }
+                                            SettingAction("Diagnóstico","Qualidade dos dados e conexão dos serviços",Glyph.Chart) { settingsSection="Diagnóstico" }
                                             SettingAction("Aparência","Tema claro, escuro ou automático",Glyph.Sun) { settingsSection="Aparência" }
                                             SettingAction("Personalizar painel","Escolha o que aparece no início",Glyph.Grid) { settingsSection="Personalizar painel" }
                                             SettingAction("Dados e privacidade","Exportação, backup e exclusão",Glyph.Lock) { settingsSection="Dados e privacidade" }
@@ -319,7 +340,11 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                             SettingAction("Serviço de intervenção",if(s.interventionReady) "Conectado" else "Desconectado",Glyph.Bolt,true) { if(s.interventionConsent) actions.accessibilitySettings() else confirm="consent" }
                                             if(!s.interventionConsent) Small("Nenhuma intervenção será aplicada sem consentimento.")
                                             TextButton(onClick=actions.refresh,enabled=!s.loading){Text("Verificar permissões")}
+                                            TextButton(onClick={actions.setOnboardingStep(0)}){Text("Rever configuração inicial")}
                                         }
+                                        "Categorias" -> TaxonomyManager(s,actions,TaxonomyKind.Category)
+                                        "Classificações" -> TaxonomyManager(s,actions,TaxonomyKind.Classification)
+                                        "Diagnóstico" -> Diagnostics(s,actions)
                                         "Aparência" -> Choice("Tema",s.theme,listOf("System" to "Automático","Light" to "Claro","Dark" to "Escuro"),actions.setTheme,Glyph.Sun)
                                         "Personalizar painel" -> ExperienceCard {
                                             dashboardSections.forEach { (key,label) ->
@@ -334,7 +359,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                             SettingAction("Restaurar configurações","Substitui regras, perfis e metas",Glyph.Restore) { passwordMode="restore" }
                                             SettingAction("Excluir histórico","Mantém suas configurações",Glyph.Trash) { confirm="delete" }
                                         }
-                                        "Conta" -> Panel("Seus dados, no seu dispositivo","O Re:Time funciona sem cadastro. Login e sincronização em nuvem ainda não estão disponíveis.")
+                                        "Conta" -> {
+                                            Panel("Você usa o Re:Time sem conta","Seu histórico fica neste dispositivo. Login e recuperação em nuvem ainda não estão disponíveis.")
+                                            MenuCard(Glyph.Lock,"Backup local","Proteja suas configurações com um arquivo criptografado.") { passwordMode="backup" }
+                                        }
                                         "Sobre" -> {
                                             Section("Re:Time")
                                             Small("Uma relação mais consciente com seu tempo.")
@@ -367,17 +395,15 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
             }
         }
         info?.let { note -> EditorialDialog(onDismissRequest={info=null},title={Text(note.first)},text={Text(note.second)},confirmButton={Button(onClick={info=null}){Text("Entendi")}},dismissButton={}) }
-        ruleDraft?.let { draft -> RuleEditor(draft,s,categories,{ruleDraft=null},{actions.saveRule(it);ruleDraft=null},{
-            actions.deleteRule(it);ruleDraft=null
-        }) }
-        profileDraft?.let { ProfileEditor(it,{profileDraft=null},{p->actions.saveProfile(p);profileDraft=null},{id->actions.deleteProfile(id);profileDraft=null}) }
+        ruleDraft?.let { draft -> GuidedRuleEditor(draft,s,{ruleDraft=null},{ rows -> actions.saveRules(rows);ruleDraft=null },{ id -> actions.deleteRule(id);ruleDraft=null }) }
+        profileDraft?.let { GuidedProfileEditor(it,s,{profileDraft=null},{profile,ids->actions.saveProfileRules(profile,ids);profileDraft=null},{id->actions.deleteProfile(id);profileDraft=null}) }
         goalDraft?.let { GoalEditor(it,categories,{goalDraft=null},{g->actions.saveGoal(g);goalDraft=null},{id->actions.deleteGoal(id);goalDraft=null}) }
         classDraft?.let { slice ->
             var label by remember(slice) { mutableStateOf(slice.classification) }
             EditorialDialog(onDismissRequest={classDraft=null},title={Text("Classificar sessão")},text={
                 Column(verticalArrangement=Arrangement.spacedBy(12.dp)) {
                     Small(s.appName(slice.appId)+" · "+formatUsageDuration(slice.end-slice.start))
-                    EditorialField(label,{label=it.take(60)},label={Text("Classificação personalizada")},singleLine=true)
+                    Choice("Classificação",label,(listOf("" to "Não classificado")+(s.classifications+listOf(label)).filter { it.isNotBlank() }.distinct().map { it to it }),{label=it})
                 }
             },confirmButton={Button(shape=Shape,onClick={actions.reclassify(slice,label);classDraft=null}){Text("Salvar")}},
                 dismissButton={TextButton(onClick={classDraft=null}){Text("Cancelar")}})
@@ -481,7 +507,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
 }
 
-@Composable private fun AppDetail(s: ProductState,id: String,icon: ImageBitmap?,a: ProductActions,newRule:()->Unit,edit:(RuleRecord)->Unit) {
+@Composable private fun AppDetail(s: ProductState,id: String,icon: ImageBitmap?,a: ProductActions,newRule:()->Unit,edit:(RuleRecord)->Unit,manage:(String)->Unit) {
     val config=s.settingsFor(id)
     val row=s.todayApps.firstOrNull { it.appId==id }
     val eligible=s.catalog.any { it.id==id&&it.canControl }
@@ -490,35 +516,42 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var monitor by remember(config) { mutableStateOf(config.excludeMonitoring) }
     var control by remember(config) { mutableStateOf(config.excludeControl) }
     var productivity by remember(config) { mutableStateOf(config.excludeProductivity) }
+    var section by remember(id) { mutableStateOf("Atividade") }
     Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
         AppIcon2(s.appName(id),icon,48)
-        Column { Text(s.appName(id),fontWeight=FontWeight.SemiBold,fontSize=18.sp); Small(id) }
+        Column { Text(s.appName(id),fontWeight=FontWeight.SemiBold,fontSize=18.sp); Small(if(config.category.isBlank()) "Sem categoria" else config.category) }
     }
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(5.dp)) {
+        listOf("Atividade","Controle","Organização").forEach { tab -> EditorialChip(section==tab,{section=tab},{Text(tab)},modifier=Modifier.weight(1f),wide=true) }
+    }
+    if(section=="Atividade") {
     BigMetric(elapsed(row?.millis),"Uso observado hoje")
-    val appSessions=s.todaySessions.filter { it.appId==id }
+    val validTimeline=s.today?.key in s.timelineV2Days
+    val appSessions=s.todaySessions.filter { it.appId==id && validTimeline }
     val appNotifications=s.notifications.count { it.appId==id && it.at>=s.currentDayStart && it.at<=s.now }
-    Small("Aberturas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+(if(appSessions.isNotEmpty()) appSessions.size.toString() else "—"))
+    Small("Aberturas estimadas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+(if(appSessions.isNotEmpty()) appSessions.size.toString() else "—"))
+    if(!validTimeline && row!=null) InfoNote("Contagens de versões anteriores não são comparáveis. Novas importações usam a lógica revisada.",true)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         MetricBox("Maior sessão",elapsed(appSessions.maxOfOrNull { it.end-it.start }),Modifier.weight(1f))
-        MetricBox("Notificações",if(appNotifications>0 || s.listenerConnected && s.notificationsAllowed) appNotifications.toString() else "—",Modifier.weight(1f))
+        MetricBox("Notificações",if(appNotifications>0) appNotifications.toString() else "—",Modifier.weight(1f))
     }
     if(appSessions.isNotEmpty()) {
         Small("Primeiro uso: "+(s.timeLabels[appSessions.minOf { it.start }] ?: "—"))
         Small("Último uso: "+(s.timeLabels[appSessions.maxOf { it.end }] ?: "—"))
     }
     Small("Notificações observadas após a conexão do serviço.")
-    Section("Organização")
-    EditorialField(category,{category=it.take(60)},Modifier.fillMaxWidth(),label={Text("Categoria")},singleLine=true,shape=Shape)
-    val existing=s.settings.map { it.category }.filter { it.isNotBlank() }.distinct()
-    if(existing.isNotEmpty()) Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        existing.forEach { EditorialChip(category==it,{category=it},{Text(it)}) }
     }
-    EditorialField(classification,{classification=it.take(60)},Modifier.fillMaxWidth(),label={Text("Classificação")},singleLine=true,shape=Shape)
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
-        (listOf("Produtivo","Lazer","Distração","Neutro")+s.settings.map { it.classification }.filter { it.isNotBlank() }).distinct().forEach {
-            EditorialChip(classification==it,{classification=it},{Text(it)})
-        }
+    if(section=="Organização") {
+    Section("Categoria")
+    TaxonomyPicker("Selecionar categoria",category,s.categories,{category=it},"Sem categoria")
+    Section("Como você utiliza este app?")
+    ClassificationPicker(classification,s.classifications){classification=it}
+    val suggestion=suggestOrganization(id,s.catalog.firstOrNull { it.id==id }?.system==true)
+    if(suggestion!=null && suggestion.category in s.categories && suggestion.classification in s.classifications) {
+        MenuCard(Glyph.Info,"Sugestão: "+suggestion.category,suggestion.classification+" · você pode alterar") { category=suggestion.category;classification=suggestion.classification }
     }
+    TextButton(onClick={manage("Categorias")}){Text("Gerenciar categorias")}
+    TextButton(onClick={manage("Classificações")}){Text("Gerenciar classificações")}
     Section("Exclusões independentes")
     ToggleRow("Excluir do monitoramento",monitor){monitor=it}
     ToggleRow("Excluir do controle",control){control=it}
@@ -526,6 +559,8 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     Button(onClick={a.saveApp(config.copy(category=category,classification=classification,excludeMonitoring=monitor,excludeControl=control,excludeProductivity=productivity))},
         enabled=!s.loading,shape=Shape) { Text("Salvar organização") }
     Small("A organização é independente das regras. As próximas importações aplicam a exclusão; histórico arquivado não é alterado automaticamente.")
+    }
+    if(section=="Controle") {
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
         Section("Limites individuais")
         TextButton(onClick=newRule,enabled=eligible) { Text("+ Nova regra") }
@@ -538,6 +573,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val group=s.rules.filter { it.group&&it.target==config.category&&config.category.isNotBlank() }
     if(group.isEmpty()) Small("Nenhum limite coletivo. Crie uma regra para a categoria em Controle.")
     group.forEach { RuleDetail(it,s,id,a,edit) }
+    }
 }
 @Composable private fun RuleDetail(rule: RuleRecord,s: ProductState,app: String,a: ProductActions,edit:(RuleRecord)->Unit) {
     SettingAction(ruleName(rule),ruleValue(rule)+(if(rule.enabled) " · ativa" else " · desativada")){edit(rule)}
@@ -619,6 +655,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     }
     if(section=="Histórico") {
     Section("Linha do tempo")
+    if(slices.any { it.dayKey !in s.timelineV2Days }) Small("Sessões antigas usam o agrupamento anterior; não compare sua frequência com as novas.")
     if(slices.isEmpty()) Small("Nenhuma sessão disponível.")
     Column {
         slices.sortedByDescending { it.start }.take(show).forEach { slice ->
@@ -678,79 +715,6 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     if(count==0) Small("Use o Re:Time por mais alguns dias para receber sugestões personalizadas.")
 }
 
-@Composable private fun DaysEditor(days:Int,change:(Int)->Unit) {
-    Small("Dias da semana")
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-        listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom").forEachIndexed { i,label ->
-            EditorialChip(days and (1 shl i)!=0,{change(days xor (1 shl i))},{Text(label)})
-        }
-    }
-}
-@Composable private fun RuleEditor(original: RuleRecord,s: ProductState,categories:List<String>,close:()->Unit,save:(RuleRecord)->Unit,delete:(String)->Unit) {
-    var draft by remember(original) { mutableStateOf(original) }
-    var amount by remember(original) { mutableStateOf(original.amount.toString()) }
-    var start by remember(original) { mutableStateOf(clock(original.startMinute)) }
-    var end by remember(original) { mutableStateOf(clock(original.endMinute)) }
-    var extra by remember(original) { mutableStateOf(original.extensionMinutes.toString()) }
-    var maximum by remember(original) { mutableStateOf(original.maxExtensions.toString()) }
-    var interval by remember(original) { mutableStateOf(original.extensionIntervalMinutes.toString()) }
-    val kind=runCatching { RuleKind.valueOf(draft.kind) }.getOrDefault(RuleKind.Daily)
-    val scheduled=kind==RuleKind.ForbiddenHours||kind==RuleKind.AllowedHours
-    val numeric=kind!=RuleKind.Always&&!scheduled
-    val maxAmount=when(kind){RuleKind.Weekly->10080L;RuleKind.Openings->10000L;RuleKind.Pause->60L;else->1440L}
-    val targets=if(draft.group) categories.map { it to it } else s.catalog.filter { it.canControl }.map { it.id to it.name }
-    val valid=draft.days!=0&&targets.any { it.first==draft.target }&&(!numeric||(amount.toLongOrNull() ?: -1L) in 1L..maxAmount)&&
-        (!scheduled||parseClock(start)!=null&&parseClock(end)!=null&&parseClock(start)!=parseClock(end))&&
-        (extra.toIntOrNull() ?: -1) in 1..60&&(maximum.toIntOrNull() ?: -1) in 0..10&&(interval.toIntOrNull() ?: -1) in 0..1440&&!(draft.group&&kind==RuleKind.Pause)
-    EditorialDialog(onDismissRequest=close,title={Text(if(original.id.isBlank()) "Nova regra" else "Editar regra")},
-        text={Column(Modifier.heightIn(max=540.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            ToggleRow("Limite coletivo por categoria",draft.group) {
-                draft=draft.copy(group=it,target=if(it) categories.firstOrNull().orEmpty() else s.catalog.firstOrNull { app->app.canControl }?.id.orEmpty())
-            }
-            Choice(if(draft.group) "Categoria" else "Aplicativo",draft.target,targets,{draft=draft.copy(target=it)})
-            if(targets.isEmpty()) InfoNote(if(draft.group) "Crie uma categoria na organização dos aplicativos." else "Nenhum app elegível para controle. Instale um app não essencial ou configure uma categoria. Funções essenciais permanecem protegidas.",true)
-            Choice("Modalidade",draft.kind,kindNames.entries.filter { !draft.group||it.key!=RuleKind.Pause }.map { it.key.name to it.value },{draft=draft.copy(kind=it)})
-            if(numeric) DurationEditor(amount,{amount=it},maxAmount.toInt(),when(kind){RuleKind.Openings->"acessos";RuleKind.Pause->"s";else->"min"})
-            if(scheduled) {
-                EditorialField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
-                EditorialField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
-            }
-            DaysEditor(draft.days){draft=draft.copy(days=it)}
-            if(kind!=RuleKind.Pause) Choice("Nível",draft.level,levelNames.entries.map { it.key.name to it.value },{draft=draft.copy(level=it)})
-            Choice("Perfil",draft.profile,listOf("" to "Independente")+s.profiles.map { it.id to it.name },{draft=draft.copy(profile=it)})
-            if(draft.level==RestrictionLevel.Flexible.name&&kind!=RuleKind.Pause) {
-                EditorialField(extra,{extra=it.filter(Char::isDigit).take(2)},label={Text("Minutos adicionais")},singleLine=true)
-                EditorialField(maximum,{maximum=it.filter(Char::isDigit).take(2)},label={Text("Extensões por dia")},singleLine=true)
-                EditorialField(interval,{interval=it.filter(Char::isDigit).take(4)},label={Text("Intervalo entre extensões (min)")},singleLine=true)
-            }
-            ToggleRow("Ativa",draft.enabled){draft=draft.copy(enabled=it)}
-            Small("Contadores de uso estimados não aplicam bloqueio rigoroso. Horários, bloqueios permanentes e pausas exigem serviço consentido. Configurações de dias e exceções são locais.")
-            if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir regra",color=MaterialTheme.colorScheme.error)}
-        }},confirmButton={Button(shape=Shape,enabled=valid,onClick={
-            save(draft.copy(amount=if(numeric) amount.toLong() else 0,startMinute=parseClock(start) ?: 0,endMinute=parseClock(end) ?: 0,
-                extensionMinutes=extra.toInt(),maxExtensions=maximum.toInt(),extensionIntervalMinutes=interval.toInt()))
-        }){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
-}
-@Composable private fun ProfileEditor(original:ProfileRecord,close:()->Unit,save:(ProfileRecord)->Unit,delete:(String)->Unit) {
-    var draft by remember(original){mutableStateOf(original)}
-    var start by remember(original){mutableStateOf(clock(original.startMinute))}
-    var end by remember(original){mutableStateOf(clock(original.endMinute))}
-    val valid=draft.name.isNotBlank()&&draft.days!=0&&(!draft.scheduled||parseClock(start)!=null&&parseClock(end)!=null&&parseClock(start)!=parseClock(end))
-    EditorialDialog(onDismissRequest=close,title={Text("Perfil de utilização")},text={
-        Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
-            EditorialField(draft.name,{draft=draft.copy(name=it.take(60))},label={Text("Nome")},placeholder={Text("Nome")},singleLine=true)
-            ToggleRow("Agendamento",draft.scheduled){draft=draft.copy(scheduled=it)}
-            if(draft.scheduled) {
-                DaysEditor(draft.days){draft=draft.copy(days=it)}
-                EditorialField(start,{start=it.take(5)},label={Text("Início (HH:mm)")},singleLine=true)
-                EditorialField(end,{end=it.take(5)},label={Text("Fim (HH:mm)")},singleLine=true)
-            }
-            ToggleRow("Ativo",draft.enabled){draft=draft.copy(enabled=it)}
-            if(original.id.isNotBlank()) TextButton(onClick={delete(original.id)}){Text("Excluir perfil")}
-        }
-    },confirmButton={Button(shape=Shape,enabled=valid,onClick={save(draft.copy(startMinute=parseClock(start)?:0,endMinute=parseClock(end)?:0))}){Text("Salvar")}},
-        dismissButton={TextButton(onClick=close){Text("Cancelar")}})
-}
 @Composable private fun GoalEditor(original:GoalRecord,categories:List<String>,close:()->Unit,save:(GoalRecord)->Unit,delete:(String)->Unit) {
     var draft by remember(original){mutableStateOf(original)}
     var minutes by remember(original){mutableStateOf(original.targetMinutes.toString())}

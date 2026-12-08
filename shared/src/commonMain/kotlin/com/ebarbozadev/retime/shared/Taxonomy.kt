@@ -20,7 +20,7 @@ fun suggestOrganization(id:String,system:Boolean=false):OrganizationSuggestion? 
 
 fun taxonomyName(raw:String):String = raw.trim().replace(Regex("\\s+")," ")
 fun taxonomyNames(values:List<String>):List<String> = values.map(::taxonomyName).filter { it.isNotBlank() }.distinctBy { it.lowercase() }
-fun validTaxonomyName(name:String):Boolean = name.isNotBlank() && name.length<=60 && name.none { it.isISOControl() }
+fun validTaxonomyName(name:String):Boolean = name.isNotBlank() && name.length<=60 && name.none { it.code<32 || it.code in 127..159 }
 fun taxonomyRegistry(stored:String?,defaults:List<String>,existing:List<String>):List<String> =
     taxonomyNames((stored?.split("\n") ?: defaults)+existing)
 
@@ -38,4 +38,11 @@ fun taxonomyResult(current:List<String>,change:TaxonomyChange):List<String>? {
             if(to !in current.indices) null else current.toMutableList().apply { val item=removeAt(at);add(to,item) }
         }
     }
+}
+
+fun profileStatus(s:ProductState,profile:ProfileRecord):String {
+    if(s.rules.none { it.profile==profile.id && it.enabled }) return "Pendente de regras"
+    if(!profile.enabled) return "Desativado"
+    if(!s.interventionConsent || !s.interventionReady || s.access!=UsageAccess.Authorized) return "Permissão pendente"
+    return if(profile.id in s.currentProfiles()) "Em execução" else "Agendado"
 }

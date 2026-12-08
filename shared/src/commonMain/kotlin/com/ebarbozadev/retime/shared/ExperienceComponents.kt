@@ -76,14 +76,14 @@ private val HeroDeep=Color(0xFF243D9F)
     }
 }
 
-@Composable internal fun ProfileTile(name:String,profile:ProfileRecord?,modifier:Modifier=Modifier,edit:()->Unit) {
+@Composable internal fun ProfileTile(name:String,profile:ProfileRecord?,modifier:Modifier=Modifier,status:String?=null,edit:()->Unit) {
     val c=MaterialTheme.colorScheme
     val glyph=when(name) {"Trabalho"->Glyph.Rules;"Estudo"->Glyph.Target;"Descanso"->Glyph.Sun;else->Glyph.Profile}
     Column(modifier.clip(ExperienceShape).background(c.surface).clickable(role=Role.Button,onClick=edit).heightIn(min=120.dp).padding(14.dp),
         verticalArrangement=Arrangement.spacedBy(8.dp)) {
         IconTile(glyph)
         Text(name,fontSize=15.sp,fontWeight=FontWeight.Bold)
-        Small(if(profile==null) if(name=="Personalizado")"Criar perfil" else "Configurar" else if(profile.enabled)"Ativado" else "Configurar")
+        Small(status ?: if(profile==null) if(name=="Personalizado")"Criar perfil" else "Configurar" else "Configurar")
     }
 }
 
