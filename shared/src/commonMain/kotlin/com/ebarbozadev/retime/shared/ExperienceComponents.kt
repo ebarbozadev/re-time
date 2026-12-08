@@ -2,6 +2,8 @@ package com.ebarbozadev.retime.shared
 
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -121,20 +123,12 @@ private val HeroDeep=Color(0xFF243D9F)
 }
 
 @Composable internal fun DurationEditor(value:String,change:(String)->Unit,max:Int,unit:String) {
-    val c=MaterialTheme.colorScheme
-    val step=if(unit=="min") 5 else 1
-    val number=(value.toIntOrNull() ?: 1).coerceIn(1,max)
-    val haptic=androidx.compose.ui.platform.LocalHapticFeedback.current
-    ExperienceCard {
-        Small(if(unit=="min") "Duração" else if(unit=="s") "Tempo de pausa" else "Quantidade")
-        Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
-            OutlinedButton(onClick={change((number-step).coerceAtLeast(1).toString());haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)},enabled=number>1){Text("−")}
-            Text(number.toString()+" "+unit,fontSize=25.sp,fontWeight=FontWeight.Bold,color=c.primary)
-            OutlinedButton(onClick={change((number+step).coerceAtMost(max).toString());haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)},enabled=number<max){Text("+")}
+    Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+        EditorialField(value,{change(it.filter(Char::isDigit).take(5))},label={Text("Quantidade ($unit)")},singleLine=true)
+        if(unit=="min") Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+            listOf(30,60,120,180).filter { it<=max }.forEach { preset ->
+                EditorialChip(value.toIntOrNull()==preset,{change(preset.toString())},{Text(if(preset<60) "30 min" else "${preset/60} h")})
+            }
         }
-        if(unit=="min") Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly) {
-            listOf(15,30,60).filter { it<=max }.forEach { preset -> EditorialChip(number==preset,{change(preset.toString())},{Text(preset.toString()+"m")}) }
-        }
-        EditorialField(value,{change(it.filter(Char::isDigit).take(5))},label={Text("Valor exato ("+unit+")")},singleLine=true)
     }
 }

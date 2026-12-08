@@ -156,22 +156,14 @@ private val FieldShape=RoundedCornerShape(12.dp)
     }
 }
 @Composable internal fun MenuCard(icon:Glyph,title:String,body:String,action:()->Unit) {
-    val c=MaterialTheme.colorScheme
-    Row(Modifier.fillMaxWidth().clip(CardShape).background(c.surface).border(1.dp,c.outlineVariant,CardShape)
-        .clickable(role=Role.Button,onClick=action).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        IconTile(icon)
-        Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(2.dp)) {
-            Text(title,fontWeight=FontWeight.Bold,fontSize=15.sp);Small(body)
-        }
-        GlyphIcon(Glyph.Chevron,c.onSurfaceVariant,18)
-    }
+    SettingAction(title,body,action=action)
 }
 @Composable internal fun SettingAction(label:String,description:String,icon:Glyph?=null,outlined:Boolean=false,action:()->Unit) {
     val c=MaterialTheme.colorScheme
     Row(Modifier.fillMaxWidth().clip(CardShape).then(if(outlined) Modifier.background(c.surface).border(1.dp,c.outlineVariant,CardShape) else Modifier)
         .clickable(role=Role.Button,onClick=action).heightIn(min=66.dp).padding(horizontal=if(outlined) 12.dp else 0.dp,vertical=10.dp),
         verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)) {
-        if(icon!=null) IconTile(icon)
+        if(icon!=null) GlyphIcon(icon,c.onSurfaceVariant,20)
         Column(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(3.dp)) {
             Text(label,fontWeight=FontWeight.SemiBold,fontSize=15.sp,lineHeight=20.sp);Small(description)
         }

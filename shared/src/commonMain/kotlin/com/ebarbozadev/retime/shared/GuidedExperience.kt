@@ -32,7 +32,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
         Column(Modifier.fillMaxSize().safeDrawingPadding().padding(22.dp)) {
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
                 Small("Etapa "+(step+1)+" de 9")
-                TextButton(onClick={a.setOnboardingStep(9)},enabled=!s.loading){Text("Pular configuração")}
+                TextButton(onClick={a.setOnboardingStep(9)}){Text("Pular configuração")}
             }
             LinearProgressIndicator(progress={ (step+1)/9f },modifier=Modifier.fillMaxWidth())
             Spacer(Modifier.height(12.dp))
@@ -69,7 +69,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
                                     if(s.access==UsageAccess.Authorized) s.today?.observedMillis?.let { formatUsageDuration(it)+" observados hoje · estimativa" } ?: "Ainda não há duração disponível. Use o dispositivo normalmente." else "Você pode continuar sem monitoramento e ativá-lo depois.")
                                 if(s.access==UsageAccess.Authorized) TextButton(onClick=a.refresh,enabled=!s.loading){Text("Importar novamente")}
                                 else TextButton(onClick=a.usageSettings){Text("Permitir acesso")}
-                                s.error?.let { Small(it) }
+
                             }
                             5 -> {
                                 Small("Sugestões locais para apps conhecidos. Você decide se quer aplicá-las. Configurações existentes são preservadas. Categorias com regras coletivas ativas não são atribuídas automaticamente.")
@@ -83,7 +83,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
                                 }
                                 if(candidates.size>8) Small("E mais "+(candidates.size-8)+" aplicativo(s) reconhecido(s).")
                                 if(candidates.isEmpty()) Small("Não há novas sugestões para os aplicativos reconhecidos.")
-                                else Button(onClick=a.applyOrganizationSuggestions,enabled=!s.loading,modifier=Modifier.fillMaxWidth(),shape=GuidedShape){Text("Aplicar sugestões aos apps reconhecidos")}
+                                else Button(onClick={a.applyOrganizationSuggestions();a.setOnboardingStep(6)},enabled=!s.loading,modifier=Modifier.fillMaxWidth(),shape=GuidedShape){Text("Aplicar sugestões e continuar")}
                                 Small("Você pode revisar cada categoria e classificação em Aplicativos.")
                             }
                             6 -> {
@@ -108,11 +108,11 @@ private val GuidedShape=RoundedCornerShape(16.dp)
                 }
             }
             Spacer(Modifier.height(12.dp))
-            if(s.loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            s.error?.let { Text(it,color=MaterialTheme.colorScheme.error) }
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(10.dp),verticalAlignment=Alignment.CenterVertically) {
-                if(step>0) OutlinedButton(onClick={a.setOnboardingStep(step-1)},enabled=!s.loading,modifier=Modifier.weight(1f),shape=GuidedShape){Text("Voltar")}
-                Button(onClick={a.setOnboardingStep(step+1)},enabled=!s.loading,modifier=Modifier.weight(2f),shape=GuidedShape) {
-                    Text(when(step){3->if(s.access==UsageAccess.Authorized)"Continuar" else "Configurar mais tarde";7->"Continuar sem conta";8->"Abrir meu painel";else->"Continuar"})
+                if(step>0) OutlinedButton(onClick={a.setOnboardingStep(step-1)},modifier=Modifier.weight(1f),shape=GuidedShape){Text("Voltar")}
+                Button(onClick={a.setOnboardingStep(step+1)},modifier=Modifier.weight(2f),shape=GuidedShape) {
+                    Text(when(step){3->if(s.access==UsageAccess.Authorized)"Continuar" else "Configurar mais tarde";5->"Pular etapa";7->"Continuar sem conta";8->"Abrir meu painel";else->"Continuar"})
                 }
             }
         }
@@ -219,9 +219,10 @@ private val GuidedShape=RoundedCornerShape(16.dp)
         Column(Modifier.weight(1f)) { Choice("Minuto",(time%60).toString(),(0..59).map { it.toString() to it.toString().padStart(2,'0') },{change(time/60*60+it.toInt())}) }
     }
 }
+@OptIn(ExperimentalLayoutApi::class)
 @Composable private fun GuidedDays(days:Int,change:(Int)->Unit) {
     Small("Dias da semana")
-    Row(Modifier.horizontalScroll(rememberScrollState()),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+    FlowRow(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)) {
         listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom").forEachIndexed { index,name ->
             EditorialChip(days and (1 shl index)!=0,{change(days xor (1 shl index))},{Text(name)})
         }
@@ -319,12 +320,19 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
     if(deleteConfirmation) EditorialDialog(onDismissRequest={deleteConfirmation=false},title={Text("Excluir regra?")},text={Text("O histórico de intervenções permanece no dispositivo.")},confirmButton={Button(onClick={delete(original.id)}){Text("Excluir")}},dismissButton={TextButton(onClick={deleteConfirmation=false}){Text("Cancelar")}})
 }
 
-@Composable internal fun GuidedProfileEditor(original:ProfileRecord,s:ProductState,close:()->Unit,save:(ProfileRecord,Set<String>)->Unit,delete:(String)->Unit) {
+@Composable internal fun GuidedProfileEditor(original:ProfileRecord,s:ProductState,close:()->Unit,save:(ProfileRecord,Set<String>,List<RuleRecord>)->Unit,delete:(String)->Unit) {
     var draft by remember(original){mutableStateOf(original)}
     var selected by remember(original){mutableStateOf(s.rules.filter { it.profile==original.id&&original.id.isNotBlank() }.map { it.id }.toSet())}
     var remove by remember { mutableStateOf(false) }
     val rules=s.rules.filter { it.profile.isBlank()||it.profile==original.id }
-    val canActivate=rules.any { it.id in selected && it.enabled }
+    var additions by remember(original) { mutableStateOf(emptyList<RuleRecord>()) }
+    var creating by remember { mutableStateOf(false) }
+    if(creating) {
+        val initial=remember { RuleRecord("",s.catalog.firstOrNull { it.canControl }?.id.orEmpty(),false,RuleKind.Daily.name,30,RestrictionLevel.Notice.name) }
+        GuidedRuleEditor(initial,s,{creating=false},{ additions=additions+it;creating=false },{})
+        return
+    }
+    val canActivate=additions.any { it.enabled } || rules.any { it.id in selected && it.enabled }
     val valid=draft.name.isNotBlank()&&draft.days!=0&&(!draft.scheduled||draft.startMinute!=draft.endMinute)
     EditorialDialog(onDismissRequest=close,title={Text("Perfil de utilização")},text={
         Column(Modifier.heightIn(max=510.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(10.dp)) {
@@ -332,7 +340,10 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
             ToggleRow("Agendamento",draft.scheduled){draft=draft.copy(scheduled=it)}
             if(draft.scheduled) { GuidedDays(draft.days){draft=draft.copy(days=it)};TimeSelector("Início",draft.startMinute){draft=draft.copy(startMinute=it)};TimeSelector("Fim",draft.endMinute){draft=draft.copy(endMinute=it)} }
             Section("Regras associadas")
-            if(rules.isEmpty()) InfoNote("Crie uma regra em Controle. Depois associe-a ao perfil.",true)
+            TextButton(onClick={creating=true}) { Text("Adicionar nova regra") }
+            additions.forEachIndexed { index,rule ->
+                TextButton(onClick={additions=additions.filterIndexed { i,_->i!=index }}) { Text((if(rule.group)rule.target else s.appName(rule.target))+" · "+ruleValue(rule)+" · Remover") }
+            }
             rules.forEach { rule ->
                 val target=if(rule.group)rule.target else s.appName(rule.target)
                 ToggleRow(target+" · "+ruleName(rule),rule.id in selected){checked->selected=if(checked)selected+rule.id else selected-rule.id}
@@ -343,7 +354,7 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
             Small("Perfis simultâneos combinam suas regras. Prevalece a restrição aplicável mais forte. Regras removidas do perfil ficam desativadas para evitar bloqueios inesperados.")
             if(original.id.isNotBlank()) TextButton(onClick={remove=true}){Text("Excluir perfil",color=MaterialTheme.colorScheme.error)}
         }
-    },confirmButton={Button(enabled=valid&&!s.loading,onClick={save(draft.copy(enabled=draft.enabled&&canActivate),selected)}){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
+    },confirmButton={Button(enabled=valid&&!s.loading,onClick={save(draft.copy(enabled=draft.enabled&&canActivate),selected,additions)}){Text("Salvar")}},dismissButton={TextButton(onClick=close){Text("Cancelar")}})
     if(remove) EditorialDialog(onDismissRequest={remove=false},title={Text("Excluir perfil?")},text={Text("As regras associadas serão preservadas e desativadas.")},confirmButton={Button(onClick={delete(original.id)}){Text("Excluir")}},dismissButton={TextButton(onClick={remove=false}){Text("Cancelar")}})
 }
 

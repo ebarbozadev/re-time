@@ -24,7 +24,30 @@ class MainActivity : ComponentActivity() {
     private val state=mutableStateOf(ProductState())
     private val icons=mutableStateOf<Map<String,ImageBitmap>>(emptyMap())
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
+    private val pendingPreferences = mutableStateOf<List<(ProductState) -> ProductState>>(emptyList())
     private val mutex=Mutex()
+
+    private fun preference(key: String, value: String, apply: (ProductState) -> ProductState) {
+        updatePreference(apply) { repo.dao.putMeta(MetaRecord(key,value)) }
+    }
+
+    private fun updatePreference(apply: (ProductState)->ProductState, write: suspend ()->Unit) {
+        pendingPreferences.value += apply
+        scope.launch {
+            mutex.withLock {
+                try {
+                    write()
+                    state.value = apply(state.value)
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (_: Exception) {
+                    state.value = state.value.copy(error = "Não foi possível salvar a preferência. Tente novamente.")
+                } finally {
+                    pendingPreferences.value = pendingPreferences.value.filterNot { it === apply }
+                }
+            }
+        }
+    }
     private var foregroundRefresh: Job? = null
     private lateinit var repo: ProductRepository
     private var pendingPassword: CharArray? = null
@@ -38,7 +61,7 @@ class MainActivity : ComponentActivity() {
     }
     private val backupDocument=registerForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { uri ->
         val password=takePassword()
-        if (uri!=null && password!=null) mutate {
+        if (uri!=null && password!=null) mutate(showProgress=true) {
             try { withContext(Dispatchers.IO) {
                 contentResolver.openOutputStream(uri)?.use { BackupFiles.writeConfig(repo.dao,password,it) }
                     ?: error("Não foi possível abrir o destino.")
@@ -47,7 +70,7 @@ class MainActivity : ComponentActivity() {
     }
     private val restoreDocument=registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         val password=takePassword()
-        if (uri!=null && password!=null) mutate {
+        if (uri!=null && password!=null) mutate(showProgress=true) {
             try { withContext(Dispatchers.IO) {
                 contentResolver.openInputStream(uri)?.use { BackupFiles.restoreConfig(repo.dao,password,it) }
                     ?: error("Não foi possível abrir o arquivo.")
@@ -60,7 +83,8 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         repo=ProductRepository(applicationContext)
         setContent {
-            val theme=state.value.theme
+            val screen = pendingPreferences.value.fold(state.value) { current, apply -> apply(current) }
+            val theme=screen.theme
             val systemDark=(resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK)==Configuration.UI_MODE_NIGHT_YES
             val light=theme=="Light" || (theme=="System" && !systemDark)
             SideEffect {
@@ -69,7 +93,7 @@ class MainActivity : ComponentActivity() {
                     isAppearanceLightNavigationBars=light
                 }
             }
-            ReTimeScreen(state.value,icons.value,actions())
+            ReTimeScreen(screen,icons.value,androidx.compose.runtime.remember { actions() })
         }
     }
     override fun onResume() {
@@ -79,7 +103,7 @@ class MainActivity : ComponentActivity() {
         foregroundRefresh=scope.launch {
             while(isActive) {
                 delay(90_000)
-                if(!state.value.loading && DeviceCapabilities.access(applicationContext)==UsageAccess.Authorized) refresh()
+                if(!state.value.loading && DeviceCapabilities.access(applicationContext)==UsageAccess.Authorized) mutate(importUsage=true,showProgress=false) {}
             }
         }
     }
@@ -98,10 +122,10 @@ class MainActivity : ComponentActivity() {
         runCatching { startActivity(Intent(action)) }.onFailure { state.value=state.value.copy(error="Não foi possível abrir os ajustes do sistema.") }
     }
     private fun refresh() = mutate(importUsage=true) {}
-    private fun mutate(importUsage: Boolean=false, action: suspend () -> Unit) {
+    private fun mutate(importUsage: Boolean=false, showProgress: Boolean=importUsage, action: suspend () -> Unit) {
         scope.launch {
             mutex.withLock {
-                state.value=state.value.copy(loading=true,error=null)
+                state.value=state.value.copy(loading=showProgress,error=null)
                 try {
                     action()
                     val (value,appIcons)=repo.load(importUsage)
@@ -121,13 +145,15 @@ class MainActivity : ComponentActivity() {
         accessibilitySettings={ launchSettings(Settings.ACTION_ACCESSIBILITY_SETTINGS) },
         setInterventionConsent={ consent -> mutate { repo.dao.putMeta(MetaRecord("interventionConsent",consent.toString())) } },
         setBackgroundMonitoring={ enabled -> mutate { repo.dao.putMeta(MetaRecord("backgroundMonitoring",enabled.toString())) } },
-        setDashboardSection={ section, visible -> mutate {
+        setDashboardSection={ section, visible -> updatePreference({ current ->
+            current.copy(hiddenDashboardSections=if(visible) current.hiddenDashboardSections-section else current.hiddenDashboardSections+section)
+        }) {
             require(section in dashboardSections)
             val hidden=repo.dao.meta("hiddenDashboardSections").orEmpty().split("|").filter { it in dashboardSections }.toMutableSet()
             if(visible) hidden.remove(section) else hidden.add(section)
             repo.dao.putMeta(MetaRecord("hiddenDashboardSections",hidden.sorted().joinToString("|")))
         } },
-        saveApp={ row -> mutate {
+        saveApp={ row -> updatePreference({ current -> current.copy(settings=current.settings.filterNot { it.appId==row.appId }+row) }) {
             val configs=repo.dao.settings()
             val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,configs.map { it.category }+repo.dao.rules().filter { it.group }.map { it.target }+repo.dao.goals().map { it.category })
             val classes=taxonomyRegistry(repo.dao.meta("taxonomy.classifications"),defaultClassifications,configs.map { it.classification })
@@ -167,12 +193,17 @@ class MainActivity : ComponentActivity() {
         } },
         reclassify={ slice,label -> mutate { repo.dao.reclassify(slice.dayKey,slice.appId,slice.start,slice.end,label.trim().take(60)) } },
         clearHistory={ mutate { repo.dao.removeHistory(System.currentTimeMillis()) } },
-        setTheme={ value -> mutate { require(value in listOf("System","Light","Dark")); repo.dao.putMeta(MetaRecord("theme",value)) } },
+        setTheme={ value -> if (value in listOf("System","Light","Dark")) preference("theme", value) { it.copy(theme=value) } },
         exportCsv={ runCatching { csvDocument.launch("retime-observacoes.csv") } },
         exportSettings={ password -> beginDocument(password,true) },
         importSettings={ password -> beginDocument(password,false) },
-        setOnboardingStep={ step -> mutate(importUsage=step==4) { require(step in 0..9);repo.dao.putMeta(MetaRecord("onboarding.step",step.toString())) } },
-        setOnboardingObjective={ objective -> mutate { repo.dao.putMeta(MetaRecord("onboarding.objective",objective.take(60))) } },
+        setOnboardingStep={ step ->
+            if (step in 0..9) {
+                preference("onboarding.step", step.toString()) { it.copy(onboardingStep=step) }
+                if (step==4 && state.value.access==UsageAccess.Authorized) refresh()
+            }
+        },
+        setOnboardingObjective={ objective -> preference("onboarding.objective",objective.take(60)) { it.copy(onboardingObjective=objective.take(60)) } },
         applyOrganizationSuggestions={ mutate {
             val existing=repo.dao.settings().associateBy { it.appId }
             val categories=taxonomyRegistry(repo.dao.meta("taxonomy.categories"),defaultCategories,existing.values.map { it.category })
@@ -197,10 +228,13 @@ class MainActivity : ComponentActivity() {
             require(rows.map { it.target to it.group }.distinct().size==rows.size)
             repo.dao.saveRuleBatch(rows.map { it.copy(id=id(it.id)) })
         } },
-        saveProfileRules={ row,selected -> mutate {
+        saveProfileRules={ row,selected,newRules -> mutate {
             require(row.name.isNotBlank() && row.name.length<=60 && row.days in 1..127)
             require(!row.scheduled || (row.startMinute in 0..1439 && row.endMinute in 0..1439 && row.startMinute!=row.endMinute))
-            repo.dao.saveProfileWithRules(row.copy(id=id(row.id),name=row.name.trim()),selected)
+            val profile=row.copy(id=id(row.id),name=row.name.trim())
+            require(newRules.all { BackupFiles.validRule(it) && if(it.group) it.target in state.value.categories else state.value.catalog.any { app -> app.id==it.target && app.canControl } })
+            val additions=newRules.map { it.copy(id=id(""),profile=profile.id) }
+            repo.dao.saveProfileWithRules(profile,selected,additions)
         } }
     )
 

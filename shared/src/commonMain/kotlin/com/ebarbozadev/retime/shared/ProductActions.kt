@@ -27,5 +27,5 @@ data class ProductActions(
     val applyOrganizationSuggestions: () -> Unit,
     val changeTaxonomy: (TaxonomyChange) -> Unit,
     val saveRules: (List<RuleRecord>) -> Unit,
-    val saveProfileRules: (ProfileRecord,Set<String>) -> Unit
+    val saveProfileRules: (ProfileRecord,Set<String>,List<RuleRecord>) -> Unit
 )

@@ -135,7 +135,9 @@ abstract class ReTimeDao {
     }
 
     @Transaction
-    open suspend fun saveProfileWithRules(profile:ProfileRecord,selected:Set<String>) {
+    open suspend fun saveProfileWithRules(profile:ProfileRecord,existing:Set<String>,additions:List<RuleRecord>) {
+        additions.forEach { saveRule(it) }
+        val selected=existing+additions.map { it.id }
         val all=rules()
         require(selected.all { id -> all.any { it.id==id && (it.profile.isBlank()||it.profile==profile.id) } })
         saveProfile(profile.copy(enabled=profile.enabled && all.any { it.id in selected && it.enabled }))
