@@ -1,6 +1,6 @@
 # Primeiro ciclo V0.1
 
-1. Inspecionar ambiente: JDK 17, Android Studio, SDK 36, Gradle 8.13; Samsung/ADB. Mac/Xcode/iPhone para iOS; registrar bloqueio se indisponível.
+1. Inspecionar ambiente: JDK 17, Android Studio, SDK 36, Gradle 8.14.8; Samsung/ADB. Mac/Xcode/iPhone para iOS; registrar bloqueio se indisponível.
 2. Wrapper oficial já incluído em main. Validar o checksum SHA-256 do JAR conforme gradle/README.md. Não é necessário instalar Gradle global. Instalar SDK Android 36, Build Tools 35.0.0 e JDK 17; aceitar licenças.
 3. No Windows, executar .\scripts\verify-android.ps1; no Linux/macOS, verificar o JAR e executar ./gradlew --no-daemon :androidApp:assembleDebug :shared:testDebugUnitTest. Registrar resultado real. Corrigir compatibilidade sem alterar produto.
 4. RT-003/004: tokens, empty state, capabilities e relógio.

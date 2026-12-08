@@ -3,7 +3,7 @@ $root = Split-Path -Parent $PSScriptRoot
 Push-Location $root
 try {
     $jar = Join-Path $root "gradle/wrapper/gradle-wrapper.jar"
-    $expected = "81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f"
+    $expected = "ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0"
     if ((Get-FileHash -Algorithm SHA256 $jar).Hash.ToLowerInvariant() -ne $expected) {
         throw "Gradle Wrapper JAR checksum mismatch."
     }

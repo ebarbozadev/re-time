@@ -12,6 +12,14 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
+internal fun csvCell(value: String): String {
+    val firstNonWhitespace = value.firstOrNull { !it.isWhitespace() }
+    val needsPrefix = firstNonWhitespace in listOf('=', '+', '-', '@') ||
+        value.firstOrNull() in listOf('\t', '\r', '\n')
+    val safe = if (needsPrefix) "'" + value else value
+    return "\"" + safe.replace("\"", "\"\"") + "\""
+}
+
 /** Device-local, user-selected documents. No account, cloud upload or usage data in the encrypted settings backup. */
 internal object BackupFiles {
     private val magic="RTB1".toByteArray(Charsets.US_ASCII)
@@ -98,17 +106,13 @@ internal object BackupFiles {
         val days=dao.days(36500)
         val revised=dao.timelineV2Keys().map { it.removePrefix("timeline.v2:") }.toSet()
         // This explicitly exports observed per-app durations, not a complete device-screen metric.
-        fun quote(value: String): String {
-            val safe=if(value.firstOrNull() in listOf('=','+','-','@','\t','\r')) "'" + value else value
-            return "\"" + safe.replace("\"","\"\"") + "\""
-        }
         out.bufferedWriter(Charsets.UTF_8).use { writer ->
             writer.appendLine("data,fuso,app,duracao_ms,aberturas_observadas,qualidade")
             days.chunked(300).forEach { chunk ->
                 val byKey=chunk.associateBy { it.key }
                 dao.appDays(chunk.map { it.key }).sortedBy { it.dayKey }.forEach { row ->
                     val day=byKey[row.dayKey] ?: return@forEach
-                    writer.appendLine(listOf(quote(day.date),quote(day.zone),quote(row.name),row.millis.toString(),if(row.dayKey in revised) row.openings?.toString().orEmpty() else "",if(row.dayKey in revised)"estimada_v2" else "estimada_anterior").joinToString(","))
+                    writer.appendLine(listOf(csvCell(day.date),csvCell(day.zone),csvCell(row.name),row.millis.toString(),if(row.dayKey in revised) row.openings?.toString().orEmpty() else "",if(row.dayKey in revised)"estimada_v2" else "estimada_anterior").joinToString(","))
                 }
             }
         }

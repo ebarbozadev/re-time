@@ -15,11 +15,11 @@ if (!$env:JAVA_HOME -or !(Test-Path "$env:JAVA_HOME/bin/java.exe")) { throw 'Con
 Push-Location $root
 try {
     $jar = Join-Path $root 'gradle/wrapper/gradle-wrapper.jar'
-    $expected = '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f'
+    $expected = 'ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0'
     if ((Get-FileHash -Algorithm SHA256 $jar).Hash.ToLowerInvariant() -ne $expected) {
         throw 'Gradle Wrapper JAR checksum mismatch.'
     }
-    & ./gradlew.bat --no-daemon :shared:testDebugUnitTest :androidApp:bundleRelease :androidApp:assembleRelease "-PretimeVersionCode=$VersionCode" "-PretimeVersionName=$VersionName"
+    & ./gradlew.bat --no-daemon :shared:testDebugUnitTest :androidApp:testDebugUnitTest :androidApp:lintDebug :androidApp:bundleRelease :androidApp:assembleRelease "-PretimeVersionCode=$VersionCode" "-PretimeVersionName=$VersionName"
     if ($LASTEXITCODE -ne 0) { throw 'Release build or unit tests failed.' }
     foreach ($artifact in @('androidApp/build/outputs/bundle/release/androidApp-release.aab', 'androidApp/build/outputs/apk/release/androidApp-release.apk')) {
         if (!(Test-Path $artifact)) { throw "Artifact missing: $artifact" }

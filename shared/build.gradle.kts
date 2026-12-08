@@ -20,6 +20,9 @@ kotlin {
         }
     }
     sourceSets {
+        androidMain.dependencies {
+            implementation("net.zetetic:sqlcipher-android:4.19.1")
+        }
         commonMain.dependencies {
             api("androidx.room:room-runtime:2.8.4")
             implementation("androidx.sqlite:sqlite-bundled:2.6.2")
@@ -40,7 +43,10 @@ kotlin {
 android {
     namespace = "com.ebarbozadev.retime.shared"
     compileSdk = 36
-    defaultConfig { minSdk = 26 }
+    defaultConfig {
+        minSdk = 26
+        testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
     buildFeatures { compose = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -49,6 +55,8 @@ android {
 }
 
 dependencies {
+    add("androidTestImplementation", "androidx.test.ext:junit:1.2.1")
+    add("androidTestImplementation", "androidx.test:runner:1.6.2")
     add("kspAndroid", "androidx.room:room-compiler:2.8.4")
     add("kspIosX64", "androidx.room:room-compiler:2.8.4")
     add("kspIosArm64", "androidx.room:room-compiler:2.8.4")

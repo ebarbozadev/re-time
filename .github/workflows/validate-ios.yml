@@ -1,6 +1,7 @@
 name: Validate iOS (unsigned simulator)
 
 on:
+  workflow_call:
   workflow_dispatch:
   push:
     branches: [main]
@@ -16,13 +17,13 @@ permissions:
   contents: read
 
 concurrency:
-  group: retime-ios-ci-${{ github.ref }}
+  group: retime-ios-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   ios:
     name: iOS simulator build, no signing
-    runs-on: macos-15
+    runs-on: macos-26
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
@@ -32,13 +33,13 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Select Xcode 26.0.1
+      - name: Select Xcode 26.4.1
         run: |
-          sudo xcode-select -s /Applications/Xcode_26.0.1.app/Contents/Developer
+          sudo xcode-select -s /Applications/Xcode_26.4.1.app/Contents/Developer
           xcodebuild -version
       - name: Verify Gradle wrapper
         run: |
-          echo '81a82aaea5abcc8ff68b3dfcb58b3c3c429378efd98e7433460610fecd7ae45f  gradle/wrapper/gradle-wrapper.jar' | shasum -a 256 -c -
+          echo 'ad16bca46cb71bb5887c546860d93992aeee35c1fdaf4a242b0a612375d937e0  gradle/wrapper/gradle-wrapper.jar' | shasum -a 256 -c -
       - uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd
         with:
           log-accepted-android-sdk-licenses: false
