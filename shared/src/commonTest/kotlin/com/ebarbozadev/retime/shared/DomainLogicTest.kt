@@ -20,6 +20,19 @@ class DomainLogicTest {
         assertEquals(DecisionKind.Uncertain, evaluateRules(listOf(hard), input.copy(interventionReady=false)).kind)
         assertEquals(DecisionKind.Allowed, evaluateRules(listOf(daily,hard), input.copy(essential=true)).kind)
     }
+
+    @Test fun limitNoticeDistinguishesEstimatedUseFromMissingData() {
+        val warningRule=daily.copy(level=RestrictionLevel.Notice)
+        val estimated=input.copy(counters=mapOf("daily" to Counter(125,false)))
+        val warning=evaluateRules(listOf(warningRule),estimated)
+        assertEquals(DecisionKind.Warning,warning.kind)
+        assertTrue(interventionNotice(warning,estimated).contains("atingido"))
+        val strict=evaluateRules(listOf(daily),estimated)
+        assertEquals(DecisionKind.Uncertain,strict.kind)
+        assertTrue(interventionNotice(strict,estimated).contains("estimado"))
+        val missing=estimated.copy(counters=emptyMap())
+        assertTrue(interventionNotice(evaluateRules(listOf(daily),missing),missing).contains("não há dados"))
+    }
     @Test fun deviceUnion() {
         assertEquals(170L, unionMillis(listOf(TimeSpan(0,100), TimeSpan(50,150), TimeSpan(200,220))))
     }

@@ -1,6 +1,8 @@
 package com.ebarbozadev.retime.shared
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.animation.core.animateDpAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -173,13 +175,14 @@ private val FieldShape=RoundedCornerShape(12.dp)
 }
 @Composable internal fun EditorialSwitch(checked:Boolean,onCheckedChange:(Boolean)->Unit,enabled:Boolean=true,description:String?=null) {
     val c=MaterialTheme.colorScheme
+    val offset by animateDpAsState(if(checked) 23.dp else 0.dp, animationSpec=tween(180), label="switch")
     Box(Modifier.size(52.dp,48.dp).semantics { if(description!=null) contentDescription=description }
         .toggleable(value=checked,enabled=enabled,role=Role.Switch,onValueChange=onCheckedChange),contentAlignment=Alignment.Center) {
         val track=if(checked) c.primary else c.outline
         val knob=if(checked) c.onPrimary else c.surface
         Box(Modifier.size(50.dp,27.dp).background(track.copy(alpha=if(enabled) 1f else .45f),RoundedCornerShape(50)).padding(3.dp),
-            contentAlignment=if(checked) Alignment.CenterEnd else Alignment.CenterStart) {
-            Box(Modifier.size(21.dp).background(knob,RoundedCornerShape(50)))
+            contentAlignment=Alignment.CenterStart) {
+            Box(Modifier.offset(x=offset).size(21.dp).background(knob,RoundedCornerShape(50)))
         }
     }
 }

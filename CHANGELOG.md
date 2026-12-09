@@ -1,5 +1,10 @@
 # Changelog
 
+## UX ? indicadores, regras e interven??es
+- Gr?fico destaca o hor?rio selecionado; distribui??o apresenta classifica??es existentes e sugest?es identificadas. Detalhes esclarecem sess?es e hor?rios observados.
+- Regra criada pelo detalhe mant?m o app, explica perfil independente; interruptores animados e bot?o duplicado de perfil removido.
+- Limite observado apresenta tela volunt?ria com op??o de continuar, mesmo quando avisos breves s?o suprimidos; dados estimados n?o garantem bloqueio. Validado em emulador; hardware f?sico pendente.
+
 ## RT-032 — preparação de distribuição Android — 07/12/2026
 - Canal gratuito GitHub Releases + Obtainium autorizado; publicação automática de pré-versões assinadas configurada, com secrets protegidos e link de importação que inclui a faixa de testes.
 - Identidade `com.ebarbozadev.retime` para release, preservando `.dev` no debug, versões configuráveis e bloqueio de release sem assinatura.

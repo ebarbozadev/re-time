@@ -79,3 +79,6 @@ RT-003/005, RNF-007: componentes expressivos, navegação, calendário civil, fi
 | UX-013/014 | Modo offline e backup criptografado de configurações preservados. Login real e recuperação de histórico em nuvem requerem provedor, credenciais, arquitetura e autorização; não simulados. |
 | UX-015/017/018/019/020 | Acessibilidade, idiomas, notificações inteligentes, personalização avançada e temas continuam no backlog; validação de dispositivos contínua. |
 Nenhum gate de hardware encerrado. Não marcar release V0.2 concluída.
+
+### Revisão de indicadores e regras
+O gráfico mostra o intervalo selecionado; a distribuição respeita classificações existentes e distingue sugestões locais de apps não reconhecidos. Detalhes explicam a sessão e os horários observados. Ao criar uma regra a partir de um aplicativo, o alvo fica restrito a ele; o assistente explica regras independentes. Interruptores compartilhados animam a transição. Limites de tempo usam dados estimados: quando atingidos, apresentam uma tela com opção de continuar; limites estimados não garantem bloqueio. A tela exige consentimento e serviço de acessibilidade, sem coletar conteúdo. Confirmar intervenções e contagens no Samsung físico, inclusive permissões e comportamento após voltar ao app.

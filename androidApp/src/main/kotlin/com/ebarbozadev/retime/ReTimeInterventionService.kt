@@ -16,6 +16,7 @@ import java.util.UUID
  * Unverified usage counters cannot trigger hard blocks; schedules and explicit permanent rules can.
  */
 class ReTimeInterventionService : AccessibilityService() {
+    private data class Evaluation(val result:RuleResult,val rules:List<RuleRecord>,val notice:String,val reached:Boolean)
     private val scope=CoroutineScope(SupervisorJob()+Dispatchers.Main.immediate)
     private var foreground: String?=null
     private var started=0L
@@ -23,12 +24,15 @@ class ReTimeInterventionService : AccessibilityService() {
     private var lastNotice=""
     private var lastAction=0L
     private var skipPauseForSession=false
+    private var skipNoticeForSession=false
     private var lastCounterRefresh=0L
     companion object {
         @Volatile var connected=false; private set
         @Volatile private var bypassApp: String?=null
         @Volatile private var bypassUntil=0L
-        fun allowOnePause(app: String) { bypassApp=app; bypassUntil=System.currentTimeMillis()+15_000 }
+        @Volatile private var bypassNotice=false
+        fun allowOnePause(app: String) { bypassApp=app; bypassNotice=false; bypassUntil=System.currentTimeMillis()+15_000 }
+        fun allowOneNotice(app: String) { bypassApp=app; bypassNotice=true; bypassUntil=System.currentTimeMillis()+15_000 }
     }
     override fun onServiceConnected() { super.onServiceConnected(); connected=true }
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
@@ -38,8 +42,10 @@ class ReTimeInterventionService : AccessibilityService() {
         foreground=id
         started=System.currentTimeMillis()
         lastNotice=""
-        skipPauseForSession=bypassApp==id && bypassUntil>=started
-        if(skipPauseForSession){ bypassApp=null; bypassUntil=0L }
+        val bypass=bypassApp==id && bypassUntil>=started
+        skipPauseForSession=bypass && !bypassNotice
+        skipNoticeForSession=bypass && bypassNotice
+        if(bypass){ bypassApp=null; bypassUntil=0L }
         job?.cancel()
         // No processing for our own UI; essential/system package check is repeated on each action.
         if(id==packageName || id=="com.android.systemui") return
@@ -48,7 +54,7 @@ class ReTimeInterventionService : AccessibilityService() {
                 val outcome=withContext(Dispatchers.IO) { runCatching { evaluate(id) }.getOrNull() }
                 if(outcome==null) break
                 if(foreground!=id || !interactive()) break
-                val (result,rules)=outcome
+                val (result,rules,notice,reached)=outcome
                 if(result.kind==DecisionKind.Restricted || result.kind==DecisionKind.Pause) {
                     val now=System.currentTimeMillis()
                     if(now-lastAction<1500) break
@@ -73,9 +79,21 @@ class ReTimeInterventionService : AccessibilityService() {
                 }
                 if(result.kind==DecisionKind.Warning || result.kind==DecisionKind.Uncertain) {
                     val key=result.kind.name+result.hits.joinToString { it.id }
-                    if(lastNotice!=key) {
+                    if(lastNotice!=key && !skipNoticeForSession) {
                         lastNotice=key
-                        Toast.makeText(applicationContext,if(result.kind==DecisionKind.Warning) "Re:Time · limite observado" else "Re:Time · regra sem evidência suficiente para bloquear",Toast.LENGTH_SHORT).show()
+                        // A reached estimated limit merits an actionable warning even
+                        // when Android suppresses background toasts. Missing data
+                        // alone must not interrupt the app.
+                        if(reached) {
+                            val allowed=withContext(Dispatchers.IO) { runCatching { AndroidDatabase.dao(applicationContext).meta("interventionConsent")=="true" }.getOrDefault(false) }
+                            if(!allowed || DeviceCapabilities.access(this@ReTimeInterventionService)!=UsageAccess.Authorized || !DeviceCapabilities.interventionEnabled(this@ReTimeInterventionService) || foreground!=id || !interactive()) break
+                            // Launch directly: HOME is asynchronous and can otherwise
+                            // move the warning behind the launcher immediately.
+                            runCatching { startActivity(Intent(this@ReTimeInterventionService,InterventionActivity::class.java)
+                                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                .putExtra("app",id).putExtra("notice",notice)) }
+                            break
+                        } else Toast.makeText(applicationContext,notice,Toast.LENGTH_LONG).show()
                     }
                 }
                 // Evaluate only while an eligible app with active rules is in foreground.
@@ -88,7 +106,7 @@ class ReTimeInterventionService : AccessibilityService() {
     private fun interactive(): Boolean =
         getSystemService(PowerManager::class.java).isInteractive && !getSystemService(KeyguardManager::class.java).isKeyguardLocked
 
-    private suspend fun evaluate(id: String): Pair<RuleResult,List<RuleRecord>>? {
+    private suspend fun evaluate(id: String): Evaluation? {
         if(!interactive() || !DeviceCapabilities.interventionEnabled(this)) return null
         val dao=AndroidDatabase.dao(applicationContext)
         if(dao.meta("interventionConsent")!="true" || DeviceCapabilities.access(this)!=UsageAccess.Authorized) return null
@@ -123,7 +141,8 @@ class ReTimeInterventionService : AccessibilityService() {
         )
         // UsageStats snapshots are partial; estimated counters never grant hard restrictions.
         val input=state.currentRuleInput(id,foregroundStart=started,reliableLive=false)
-        return evaluateRules(rules.map { it.spec() },input) to rules
+        val result=evaluateRules(rules.map { it.spec() },input)
+        return Evaluation(result,rules,interventionNotice(result,input),limitWasObserved(result,input))
     }
     override fun onInterrupt() { job?.cancel(); foreground=null }
     override fun onDestroy() { connected=false; scope.cancel(); super.onDestroy() }

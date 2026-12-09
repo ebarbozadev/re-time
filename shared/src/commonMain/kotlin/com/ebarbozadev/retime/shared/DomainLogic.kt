@@ -20,6 +20,18 @@ data class RuleInput(
 data class RuleHit(val id: String, val kind: DecisionKind, val level: RestrictionLevel)
 data class RuleResult(val kind: DecisionKind, val hits: List<RuleHit>)
 
+/** State whether a limit was actually observed instead of treating missing data as a hit. */
+fun limitWasObserved(result: RuleResult, input: RuleInput): Boolean = result.kind==DecisionKind.Warning ||
+    result.kind==DecisionKind.Uncertain && result.hits.any { it.kind==DecisionKind.Uncertain && input.counters[it.id]?.value != null }
+
+fun interventionNotice(result: RuleResult, input: RuleInput): String = when (result.kind) {
+    DecisionKind.Warning -> "Re:Time · limite observado atingido"
+    DecisionKind.Uncertain -> if (limitWasObserved(result,input))
+        "Re:Time · limite estimado atingido; bloqueio indisponível para este tipo de regra"
+    else "Re:Time · não há dados suficientes para verificar a regra"
+    else -> ""
+}
+
 /** Half-open local interval. After midnight belongs to the day the interval started. */
 fun withinSchedule(days: Int, weekday: Int, minute: Int, start: Int, end: Int): Boolean {
     if (weekday !in 0..6 || minute !in 0..1439 || start !in 0..1439 || end !in 0..1439 || start == end) return false

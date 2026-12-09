@@ -88,6 +88,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     var search by rememberSaveable { mutableStateOf("") }
     var category by rememberSaveable { mutableStateOf("") }
     var ruleDraft by remember { mutableStateOf<RuleRecord?>(null) }
+    var ruleAppContext by remember { mutableStateOf<String?>(null) }
     var profileDraft by remember { mutableStateOf<ProfileRecord?>(null) }
     var goalDraft by remember { mutableStateOf<GoalRecord?>(null) }
     var classDraft by remember { mutableStateOf<SessionRecord?>(null) }
@@ -96,6 +97,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val catalog=remember(s.catalog,s.apps,s.days,s.date,s.zone) { (s.catalog+s.todayApps.map { CatalogApp(it.appId,it.name,system=true) }).distinctBy { it.id } }
     val categories=s.categories
     fun newRule(app: String?=null) {
+        ruleAppContext=app
         val target=app ?: s.catalog.firstOrNull { it.canControl }?.id
         ruleDraft=when {
             target!=null -> RuleRecord("",target,false,RuleKind.Daily.name,30,RestrictionLevel.Notice.name)
@@ -132,7 +134,6 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                 } else PageTitle(page.title,Modifier.weight(1f))
                                 if(page==Page.Control) {
                                     if(controlSection=="rules") SoftButton("+ Nova regra",{newRule()},enabled=!s.loading)
-                                    else if(controlSection=="profiles") SoftButton("+ Novo perfil",{profileDraft=ProfileRecord("","")},enabled=!s.loading)
                                 } else if(page==Page.Home || page==Page.Analysis) IconButton(onClick={
                                     info="Sobre seus dados" to "O tempo é uma estimativa dos eventos de uso disponibilizados pelo Android. Dias e horários sem observações não equivalem a zero. Os desbloqueios são eventos observados da tela de bloqueio; notificações são contadas após a conexão do serviço. Os dados são atualizados ao abrir o app e periodicamente durante o uso."
                                 }) { GlyphIcon(Glyph.Info,MaterialTheme.colorScheme.onSurfaceVariant,22) }
@@ -171,7 +172,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                                             Section("Distribuição do tempo")
                                             TextButton(onClick={analysisDate=chosen;analysisSection="Produtividade";page=Page.Analysis}) { Text("Detalhes") }
                                         }
-                                        DistributionCard(classifiedDurations(s,s.sessions.filter { it.dayKey==day.key }),{info="Distribuição do tempo" to "Soma de sessões por aplicativo, excluindo apps marcados para não contar na produtividade. Atividades simultâneas podem se sobrepor. As cores representam a classificação registrada da sessão."})
+                                        DistributionCard(classifiedDurations(s,s.sessions.filter { it.dayKey==day.key }),{info="Distribuição do tempo" to "Soma de sessões por aplicativo. Classificações sugeridas são estimativas locais e podem ser alteradas em Organização. Apps não reconhecidos continuam sem classificação. Atividades simultâneas podem se sobrepor."})
                                     }
                                     if("apps" !in s.hiddenDashboardSections) {
                                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.SpaceBetween) {
@@ -388,7 +389,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         }
         if(permissionGuide.isNotEmpty()) EditorialDialog(onDismissRequest={permissionGuide=""},title={Text(if(permissionGuide=="usage")"Conheça seu tempo" else "Contagem de notificações")},text={Text(if(permissionGuide=="usage")"O acesso aos dados de uso permite importar duração e frequência de aplicativos, sem ler seu conteúdo. Selecione Re:Time nos ajustes do Android. Ao retornar, a autorização será verificada." else "A autorização permite contar notificações recebidas a partir da conexão do serviço. O Re:Time não armazena conteúdo, remetente ou texto das notificações.")},confirmButton={Button(onClick={val current=permissionGuide;permissionGuide="";if(current=="usage")actions.usageSettings() else actions.notificationSettings()}){Text("Abrir ajustes")}},dismissButton={TextButton(onClick={permissionGuide=""}){Text("Agora não")}})
         info?.let { note -> EditorialDialog(onDismissRequest={info=null},title={Text(note.first)},text={Text(note.second)},confirmButton={Button(onClick={info=null}){Text("Entendi")}},dismissButton={}) }
-        ruleDraft?.let { draft -> GuidedRuleEditor(draft,s,{ruleDraft=null},{ rows -> actions.saveRules(rows);ruleDraft=null },{ id -> actions.deleteRule(id);ruleDraft=null }) }
+        ruleDraft?.let { draft -> GuidedRuleEditor(draft,s,{ruleDraft=null;ruleAppContext=null},{ rows -> actions.saveRules(rows);ruleDraft=null;ruleAppContext=null },{ id -> actions.deleteRule(id);ruleDraft=null;ruleAppContext=null },ruleAppContext?.takeIf { draft.id.isBlank() && it==draft.target }) }
         profileDraft?.let { GuidedProfileEditor(it,s,{profileDraft=null},{profile,ids,added->actions.saveProfileRules(profile,ids,added);profileDraft=null},{id->actions.deleteProfile(id);profileDraft=null}) }
         goalDraft?.let { GoalEditor(it,categories,{goalDraft=null},{g->actions.saveGoal(g);goalDraft=null},{id->actions.deleteGoal(id);goalDraft=null}) }
         classDraft?.let { slice ->
@@ -473,11 +474,12 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val blue=MaterialTheme.colorScheme.primary
     val divider=MaterialTheme.colorScheme.outline
     val description=labels.zip(values).joinToString("; ") { (l,v)->l+": "+elapsed(v) }
-    var picked by remember(values,labels) { mutableIntStateOf(-1) }
+    var picked by remember(labels) { mutableIntStateOf(-1) }
     var rendered by remember(values,labels) { mutableStateOf(false) }
     LaunchedEffect(values,labels) { rendered=true }
     val growth by animateFloatAsState(if(rendered)1f else 0f,animationSpec=tween(MotionSpec.GraphLoad),label="bars")
     val haptic=LocalHapticFeedback.current
+    if(picked>=0) Text((labels.getOrNull(picked) ?: "Período")+" · "+(values.getOrNull(picked)?.let(::formatUsageDuration) ?: "Sem registro"),fontWeight=FontWeight.SemiBold)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
         Column(Modifier.height(138.dp),verticalArrangement=Arrangement.SpaceBetween) {
             Small(elapsed(max)); Small(elapsed(max/2)); Small("0")
@@ -534,12 +536,13 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     Small("Aberturas estimadas: "+(row?.openings?.toString() ?: "—")+" · sessões: "+(if(appSessions.isNotEmpty()) appSessions.size.toString() else "—"))
     if(!validTimeline && row!=null) InfoNote("Contagens de versões anteriores não são comparáveis. Novas importações usam a lógica revisada.",true)
     Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-        MetricBox("Maior sessão",elapsed(appSessions.maxOfOrNull { it.end-it.start }),Modifier.weight(1f))
+        MetricBox("Maior sessão observada",elapsed(appSessions.maxOfOrNull { it.end-it.start }),Modifier.weight(1f))
         MetricBox("Notificações",if(appNotifications>0) appNotifications.toString() else "—",Modifier.weight(1f))
     }
     if(appSessions.isNotEmpty()) {
-        Small("Primeiro uso: "+(s.timeLabels[appSessions.minOf { it.start }] ?: "—"))
-        Small("Último uso: "+(s.timeLabels[appSessions.maxOf { it.end }] ?: "—"))
+        Small("Sessões são estimativas de uso contínuo observadas hoje e podem estar incompletas.")
+        Small("Primeiro uso observado hoje: "+(s.timeLabels[appSessions.minOf { it.start }] ?: "—"))
+        Small("Fim do último uso observado hoje: "+(s.timeLabels[appSessions.maxOf { it.end }] ?: "—"))
     }
     Small("Notificações observadas após a conexão do serviço.")
     }
@@ -626,7 +629,7 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
     val slices=s.sessions.filter { it.dayKey in keys }
     if(section=="Produtividade") {
         Section("Distribuição do tempo")
-        DistributionCard(classifiedDurations(s,slices),{onInfo("Como classificamos" to "Soma de sessões por app; atividades simultâneas podem se sobrepor. Apps excluídos da produtividade não entram na distribuição. Abra um app ou uma sessão para classificá-lo.")})
+        DistributionCard(classifiedDurations(s,slices),{onInfo("Como classificamos" to "Soma de sessões por app; sugestões são estimativas locais. Apps desconhecidos permanecem sem classificação. Abra um app ou uma sessão para classificá-lo; atividades simultâneas podem se sobrepor.")})
         GoalsSection(s,a,goal)
         MenuCard(Glyph.Layers,"Classificar sessões","Revise o contexto de uso na linha do tempo.") { onSection("Histórico") }
     }
@@ -742,16 +745,16 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
         dismissButton={TextButton(onClick={password="";close()}){Text("Cancelar")}})
 }
 
-@Composable fun InterventionScreen(name:String,pause:Boolean,remaining:Int,seconds:Int,onExit:()->Unit,onContinue:()->Unit,onSettings:()->Unit) {
+@Composable fun InterventionScreen(name:String,pause:Boolean,remaining:Int,seconds:Int,onExit:()->Unit,onContinue:()->Unit,onSettings:()->Unit,notice:String?=null) {
     ReTimeTheme("System") {
         Surface(Modifier.fillMaxSize(),color=MaterialTheme.colorScheme.background) {
             Column(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp).verticalScroll(rememberScrollState()),horizontalAlignment=Alignment.CenterHorizontally,
                 verticalArrangement=Arrangement.Center) {
                 AppIcon2(name,null,56)
                 Spacer(Modifier.height(28.dp))
-                Text(if(pause) "Uma pausa antes de continuar" else "Limite ou restrição ativa",fontWeight=FontWeight.Bold,fontSize=25.sp,textAlign=TextAlign.Center)
+                Text(if(notice!=null) "Limite de uso observado" else if(pause) "Uma pausa antes de continuar" else "Limite ou restrição ativa",fontWeight=FontWeight.Bold,fontSize=25.sp,textAlign=TextAlign.Center)
                 Spacer(Modifier.height(12.dp))
-                Text(if(pause) "Por que você está abrindo "+name+"?" else "Uma regra configurada restringe "+name+".",textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(if(notice!=null) "$name · $notice\nO tempo de uso é estimado. Você pode continuar." else if(pause) "Por que você está abrindo "+name+"?" else "Uma regra configurada restringe "+name+".",textAlign=TextAlign.Center,color=MaterialTheme.colorScheme.onSurfaceVariant)
                 Spacer(Modifier.height(24.dp))
                 if(pause) {
                     val fraction=if(seconds>0) (seconds-remaining).toFloat()/seconds else 1f
@@ -768,10 +771,10 @@ private fun shortDate(value: String) = if(value.length>=10) value.substring(8,10
                 Spacer(Modifier.height(32.dp))
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick=onExit,modifier=Modifier.weight(1f),shape=Shape){Text("Voltar")}
-                    if(pause) Button(onClick=onContinue,enabled=remaining==0,modifier=Modifier.weight(1f),shape=Shape){Text("Continuar")}
+                    if(pause || notice!=null) Button(onClick=onContinue,enabled=remaining==0,modifier=Modifier.weight(1f),shape=Shape){Text("Continuar")}
                     else Button(onClick=onSettings,modifier=Modifier.weight(1f),shape=Shape){Text("Ver regra")}
                 }
-                if(pause) TextButton(onClick=onSettings){Text("Ajustes do Re:Time")}
+                if(pause || notice!=null) TextButton(onClick=onSettings){Text("Ajustes do Re:Time")}
             }
         }
     }

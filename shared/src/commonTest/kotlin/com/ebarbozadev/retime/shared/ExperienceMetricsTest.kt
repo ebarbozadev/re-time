@@ -40,4 +40,11 @@ class ExperienceMetricsTest {
         assertFalse(hasConfiguredRule(s,"b"))
         assertEquals(listOf("Lazer" to 100L),classifiedDurations(s,listOf(SessionRecord("d","a",0,100,"Lazer"),SessionRecord("d","b",0,200,"Produtivo"))))
     }
+
+    @Test fun distributionUsesExplicitThenAppClassificationThenClearlyMarkedSuggestions() {
+        val s=ProductState(settings=listOf(AppSettingsRecord("configured",classification="Produtivo")))
+        val rows=listOf(SessionRecord("d","configured",0,100,""),SessionRecord("d","configured",100,150,"Lazer"),
+            SessionRecord("d","com.instagram.android",0,70,""),SessionRecord("d","unknown",0,30,""))
+        assertEquals(listOf("Produtivo" to 100L,"Distração (sugerido)" to 70L,"Lazer" to 50L,"Não classificado" to 30L),classifiedDurations(s,rows))
+    }
 }

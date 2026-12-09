@@ -231,7 +231,7 @@ private val GuidedShape=RoundedCornerShape(16.dp)
 }
 private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom").filterIndexed { i,_->days and (1 shl i)!=0 }.joinToString(" · ")
 
-@Composable internal fun GuidedRuleEditor(original:RuleRecord,s:ProductState,close:()->Unit,save:(List<RuleRecord>)->Unit,delete:(String)->Unit) {
+@Composable internal fun GuidedRuleEditor(original:RuleRecord,s:ProductState,close:()->Unit,save:(List<RuleRecord>)->Unit,delete:(String)->Unit, fixedApp:String?=null) {
     var step by remember(original) { mutableIntStateOf(0) }
     var draft by remember(original) { mutableStateOf(original) }
     var scope by remember(original) { mutableStateOf(if(original.group)"Categoria" else "Aplicativo") }
@@ -260,9 +260,9 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
             when(step) {
                 0 -> {
                     Section("O que você deseja limitar?")
-                    listOf("Aplicativo","Vários aplicativos","Categoria").filter { original.id.isBlank()||it!="Vários aplicativos" }.forEach { option ->
+                    listOf("Aplicativo","Vários aplicativos","Categoria").filter { (fixedApp==null || it=="Aplicativo") && (original.id.isBlank()||it!="Vários aplicativos") }.forEach { option ->
                         SelectionTile(option,when(option){"Aplicativo"->"Uma regra individual";"Vários aplicativos"->"A mesma configuração em regras individuais";else->"Um limite compartilhado pelos apps da categoria"},scope==option) {
-                            scope=option;draft=draft.copy(group=option=="Categoria",target=if(option=="Categoria") s.categories.firstOrNull().orEmpty() else eligible.firstOrNull()?.id.orEmpty())
+                            scope=option;draft=draft.copy(group=option=="Categoria",target=if(option=="Categoria") s.categories.firstOrNull().orEmpty() else fixedApp ?: eligible.firstOrNull()?.id.orEmpty())
                             if(option=="Categoria"&&draft.kind==RuleKind.Pause.name) draft=draft.copy(kind=RuleKind.Daily.name)
                             if(option=="Vários aplicativos")selected=emptySet()
                         }
@@ -270,7 +270,7 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
                     if(scope=="Vários aplicativos") {
                         EditorialField(search,{search=it},placeholder={Text("Buscar aplicativo")},singleLine=true)
                         eligible.filter { it.name.contains(search,true) }.forEach { app -> ToggleRow(app.name,app.id in selected){checked->selected=if(checked)selected+app.id else selected-app.id} }
-                    } else Choice(if(scope=="Categoria")"Categoria" else "Aplicativo",draft.target,if(scope=="Categoria")s.categories.map { it to it } else eligible.map { it.id to it.name },{draft=draft.copy(target=it)})
+                    } else if(fixedApp!=null) Panel("Aplicativo",s.appName(fixedApp)) else Choice(if(scope=="Categoria")"Categoria" else "Aplicativo",draft.target,if(scope=="Categoria")s.categories.map { it to it } else eligible.map { it.id to it.name },{draft=draft.copy(target=it)})
                     if(scope!="Categoria"&&eligible.isEmpty()) Small("Nenhum app elegível. Funções essenciais permanecem protegidas.")
                 }
                 1 -> {
@@ -293,6 +293,7 @@ private fun daysLabel(days:Int)=listOf("Seg","Ter","Qua","Qui","Sex","Sáb","Dom
                         levelNames.forEach { (level,label) -> SelectionTile(label,when(level){RestrictionLevel.Notice->"Aviso, sem bloqueio";RestrictionLevel.Flexible->"Restrição com extensão quando suportada";RestrictionLevel.Strict->"Restrição sem extensão, quando suportada"},draft.level==level.name){draft=draft.copy(level=level.name)} }
                     }
                     Choice("Perfil",draft.profile,listOf("" to "Independente")+s.profiles.map { it.id to it.name },{draft=draft.copy(profile=it)})
+                    Small("Independente: a regra funciona sem depender de um perfil ativo.")
                     if(draft.level==RestrictionLevel.Flexible.name&&kind!=RuleKind.Pause) {
                         Small("Exceções")
                         DurationEditor(extra,{extra=it},60,"min")

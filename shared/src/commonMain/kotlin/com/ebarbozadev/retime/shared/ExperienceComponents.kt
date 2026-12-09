@@ -92,7 +92,7 @@ private val HeroDeep=Color(0xFF243D9F)
 
 @Composable private fun classificationColor(label:String):Color {
     val dark=MaterialTheme.colorScheme.background==Color(0xFF101216)
-    return when(label.lowercase()) {
+    return when(label.removeSuffix(" (sugerido)").lowercase()) {
         "produtivo" -> if(dark) Color(0xFF6DD6AD) else Color(0xFF16835E)
         "lazer" -> if(dark) Color(0xFF9CAEFF) else Color(0xFF3559DB)
         "distração","distracao" -> if(dark) Color(0xFFF4B087) else Color(0xFFB75A28)
@@ -117,6 +117,8 @@ private val HeroDeep=Color(0xFF243D9F)
                     Text(formatUsageDuration(value),fontSize=13.sp,fontWeight=FontWeight.SemiBold)
                 }
             }
+            if(values.any { it.first.endsWith(" (sugerido)") }) Small("Sugestões automáticas podem ser alteradas na organização de cada app.")
+            if(values.any { it.first=="Não classificado" }) Small("Alguns apps não foram reconhecidos; escolha uma classificação na organização do app.")
         }
         TextButton(onClick=onInfo){Text("Sobre a distribuição")}
     }

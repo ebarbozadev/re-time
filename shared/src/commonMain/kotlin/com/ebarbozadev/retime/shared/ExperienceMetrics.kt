@@ -4,7 +4,14 @@ data class CalendarDay(val date:String,val number:Int,val start:Long,val end:Lon
 
 fun classifiedDurations(s:ProductState,slices:List<SessionRecord>):List<Pair<String,Long>> =
     slices.filter { it.end>it.start && !s.settingsFor(it.appId).excludeProductivity }
-        .groupBy { it.classification.ifBlank { "Não classificado" } }
+        .groupBy { row ->
+            row.classification.ifBlank {
+                s.settingsFor(row.appId).classification.ifBlank {
+                    suggestOrganization(row.appId, s.catalog.firstOrNull { it.id==row.appId }?.system==true)
+                        ?.classification?.let { "$it (sugerido)" } ?: "Não classificado"
+                }
+            }
+        }
         .mapValues { (_,rows)->rows.sumOf { it.end-it.start } }.toList().sortedByDescending { it.second }
 
 fun hasConfiguredRule(s:ProductState,id:String):Boolean {
